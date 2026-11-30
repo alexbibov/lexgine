@@ -7,27 +7,23 @@
 #include "engine/core/concurrency/lexgine_core_concurrency_fwd.h"
 #include "engine/core/misc/static_vector.h"
 #include "engine/core/misc/log.h"
+#include "engine/core/ui/menu_item.h"
 #include "engine/interaction/console_command.h"
 
 struct ImGuiInputTextCallbackData;
 
 namespace lexgine::core::ui {
 
-class Console
+class Console : public MenuItem
 {
 public:
-    Console(
-        Globals const& globals,
-        dx::d3d12::BasicRenderingServices const& basic_rendering_services,
-        concurrency::TaskGraph const& task_graph
-    );
+    Console(Globals const& globals);
 
 	lexgine::interaction::console::CommandRegistry& consoleCommandRegistry() { return m_command_registry; }
-
-	void draw();
+	void addLogEntry(spdlog::details::log_msg const& msg);
+	void drawServiceWindow() override;
 
 private:
-	void addLogEntry(spdlog::details::log_msg const& msg);
 	static int InputTextCallbackFn(ImGuiInputTextCallbackData* data);
 
 private:
@@ -54,7 +50,6 @@ private:
 
 private:
 	Globals const& m_globals;
-	dx::d3d12::BasicRenderingServices const& m_basic_rendering_services;
 	lexgine::interaction::console::CommandRegistry m_command_registry;
 	misc::StaticVector<LogEntry, c_logging_buffer_size> m_logging_buffer;
 	size_t m_logging_buffer_oldest_entry = 0;

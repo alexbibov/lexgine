@@ -9,26 +9,21 @@
 #include "engine/core/lexgine_core_fwd.h"
 #include "engine/core/dx/d3d12/lexgine_core_dx_d3d12_fwd.h"
 #include "engine/core/dx/d3d12/tasks/lexgine_core_dx_d3d12_tasks_fwd.h"
-#include "engine/core/ui/ui_provider.h"
+#include "engine/core/profiling_services.h"
+#include "engine/core/ui/menu_item.h"
 #include "engine/core/misc/static_vector.h"
 
 
 namespace lexgine::core::ui {
 
-class Profiler : public UIProvider
+class Profiler final : public MenuItem
 {
-
 public:
-    static std::shared_ptr<Profiler> create(Globals const& globals, 
+    Profiler(Globals const& globals,
         dx::d3d12::BasicRenderingServices const& basic_rendering_services,
-        concurrency::TaskGraph const& task_graph)
-    {
-        return std::shared_ptr<Profiler>{new Profiler{ globals, basic_rendering_services, task_graph }};
-    }
+        concurrency::TaskGraph const& task_graph);
 
-public:    // required by UIProvider
-    void constructUI() override;
-    void toggleEnableState() { m_show_profiler = !m_show_profiler; }
+    void drawServiceWindow() override;
 
 private:
     struct ProfilingSummary final
@@ -39,10 +34,6 @@ private:
     };
 
 private:
-    Profiler(Globals const& globals, 
-        dx::d3d12::BasicRenderingServices const& basic_rendering_services,
-        concurrency::TaskGraph const& task_graph);
-
     double getWorkloadTimePerFrame(ProfilingServiceType workload_type) const;
     double getCPUTimePerFrame() const;
     double getGPUTimePerFrame() const;
@@ -55,7 +46,6 @@ private:
     dx::d3d12::BasicRenderingServices const& m_basic_rendering_services;
     concurrency::TaskGraph const& m_task_graph;
     dx::d3d12::QueryCache const& m_query_cache;
-    bool m_show_profiler;
     std::unordered_map<concurrency::AbstractTask*, std::vector<ProfilingSummary>> m_profiling_summaries;
     misc::StaticVector<double, static_cast<size_t>(ProfilingServiceType::count)> m_total_times;
 };

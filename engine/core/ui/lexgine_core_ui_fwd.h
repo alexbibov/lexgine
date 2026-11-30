@@ -3,6 +3,7 @@
 
 namespace lexgine::core::ui {
 
+class MenuItem;
 class Profiler;
 class Console;
 class TextureDebugTool;

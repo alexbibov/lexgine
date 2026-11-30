@@ -30,11 +30,11 @@ ImVec4 convertPixColorMarkerToImGuiColor(uint32_t pix_color_marker)
 Profiler::Profiler(Globals const& globals,
     dx::d3d12::BasicRenderingServices const& basic_rendering_services,
     concurrency::TaskGraph const& task_graph)
-    : m_globals{ globals }
+    : MenuItem{ "Profiler" }
+    , m_globals{ globals }
     , m_basic_rendering_services{ basic_rendering_services }
     , m_task_graph{ task_graph }
     , m_query_cache{ *globals.d3d12().device().queryCache() }
-    , m_show_profiler{ true }
     , m_total_times(static_cast<size_t>(ProfilingServiceType::count))
 {
 
@@ -82,7 +82,7 @@ std::optional<float> Profiler::getDisplayLatency() const
     return m_query_cache.averageDisplayLatency();
 }
 
-void Profiler::constructUI()
+void Profiler::drawServiceWindow()
 {
     std::fill(m_total_times.begin(), m_total_times.end(), 0.);
 
@@ -121,7 +121,8 @@ void Profiler::constructUI()
     // Draw UI when required
     ImGui::SetNextWindowPos(ImVec2{ 0.f, 0.f }, ImGuiCond_Once);
     ImGui::SetNextWindowSize(ImVec2{ 320.f, 240.f }, ImGuiCond_Once);
-    if (ImGui::Begin("Profiler", &m_show_profiler, ImGuiWindowFlags_AlwaysAutoResize))
+    ImGuiWindowFlags const flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse;
+    if (ImGui::Begin(getItemName().c_str(), nullptr, flags))
     {
         {
             ImVec4 const cpu_legend_color = convertPixColorMarkerToImGuiColor(dx::d3d12::pix_marker_colors::PixCPUJobMarkerColor);
@@ -173,7 +174,6 @@ void Profiler::constructUI()
             ImGui::EndGroup();
         }
     }
-
     ImGui::End();
 }
 

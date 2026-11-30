@@ -110,8 +110,7 @@ private:
 
 private:    // rendering tasks
     std::shared_ptr<tasks::rendering_tasks::UIDrawTask> m_ui_draw_build_cmd_list;
-    std::shared_ptr<ui::Console> m_console;
-    std::shared_ptr<ui::Profiler> m_profiler;
+    std::shared_ptr<ui::BottomMenu> m_bottom_menu;
     std::shared_ptr<tasks::rendering_tasks::GpuProfilingQueriesFlushTask> m_gpu_profiling_queries_flush_build_cmd_list;
     std::shared_ptr<tasks::rendering_tasks::SubmeshRenderingTask> m_submesh_rendering_task;
     std::shared_ptr<tasks::rendering_tasks::GBufferResolveTask> m_gbuffer_resolve_task;

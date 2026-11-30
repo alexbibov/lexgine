@@ -19,7 +19,8 @@
 #include "engine/core/dx/d3d12/tasks/rendering_tasks/gpu_work_execution_task.h"
 #include "engine/core/dx/d3d12/tasks/rendering_tasks/submesh_rendering_task.h"
 #include "engine/core/dx/d3d12/tasks/rendering_tasks/gbuffer_resolve_task.h"
-#include "engine/core/ui/profiler.h"
+
+#include "engine/core/ui/bottom_menu.h"
 
 #include "dx_resource_factory.h"
 #include "descriptor_allocator.h"
@@ -73,13 +74,13 @@ RenderingTasks::RenderingTasks(Globals& globals, osinteraction::windows::Window&
 
     m_ui_draw_build_cmd_list = RenderingTaskFactory::create<tasks::rendering_tasks::UIDrawTask>(globals, m_basic_rendering_services);
     m_ui_draw_build_cmd_list->bindRenderingWindow(rendering_window);
-    m_console = ui::Console::create(globals, m_basic_rendering_services, m_task_graph);
-    rendering_window.addListener(m_console);
+
+    m_bottom_menu = ui::BottomMenu::create(globals, m_basic_rendering_services, m_task_graph);
+    m_ui_draw_build_cmd_list->addUIProvider(m_bottom_menu);
+    rendering_window.addListener(m_bottom_menu);
+
     registerConsoleCommands();
     m_gpu_profiling_queries_flush_build_cmd_list = RenderingTaskFactory::create<tasks::rendering_tasks::GpuProfilingQueriesFlushTask>(globals);
-    m_profiler = RenderingTaskFactory::create<ui::Profiler>(globals, m_basic_rendering_services, m_task_graph);
-    m_ui_draw_build_cmd_list->addUIProvider(m_profiler);
-    m_ui_draw_build_cmd_list->addUIProvider(m_console);
 
     m_post_rendering_gpu_tasks = RenderingTaskFactory::create<tasks::rendering_tasks::GpuWorkExecutionTask>(m_device,
         "GPU draw tasks", m_basic_rendering_services);
@@ -235,7 +236,7 @@ void RenderingTasks::loadScene(SceneSource const& scene_source)
 
 void RenderingTasks::registerConsoleCommands()
 {
-    auto& reg = m_console->consoleCommandRegistry();
+    auto& reg = m_bottom_menu->getConsole().lock()->consoleCommandRegistry();
     reg.addNamespace("scene", "Scene management commands");
 
     // scene.load path=<path> [scene_id=<int>]

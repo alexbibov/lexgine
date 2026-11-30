@@ -47,7 +47,7 @@ public:
     void out(std::string const& message, LogMessageType message_type) const;  //! logs supplied message out
     std::filesystem::path const& logPath() const { return m_log_path; }
     std::string const& logName() const { return m_logger->name(); }
-    size_t registerLogListener(spdlog::custom_log_callback const& listener_function);
+    void registerLogListener(spdlog::custom_log_callback const& listener_function);
 
 private:
     Log(std::filesystem::path const& log_path) : m_log_path{ log_path } {};

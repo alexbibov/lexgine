@@ -2,11 +2,16 @@
 #define LEXGINE_CORE_UI_BOTTOM_MENU_H
 
 #include <memory>
+#include <unordered_map>
 
 #include "engine/core/lexgine_core_fwd.h"
+#include "engine/core/dx/d3d12/lexgine_core_dx_d3d12_fwd.h"
+#include "engine/core/concurrency/lexgine_core_concurrency_fwd.h"
 #include "engine/core/ui/ui_provider.h"
 #include "engine/core/ui/lexgine_core_ui_fwd.h"
+#include "engine/core/misc/tracked_unique_ptr.h"
 #include "engine/osinteraction/windows/window_listeners.h"
+#include "engine/osinteraction/keyboard.h"
 
 namespace lexgine::core::ui
 {
@@ -15,20 +20,33 @@ class BottomMenu final
     : public UIProvider
     , public osinteraction::Listeners<osinteraction::windows::KeyInputListener>
 {
+    static constexpr unsigned int c_menu_width = 50;
+
 public:
     static std::shared_ptr<BottomMenu> create(
-        Globals const& globals
+        Globals const& globals,
+        dx::d3d12::BasicRenderingServices const& basic_rendering_services,
+        concurrency::TaskGraph const& task_graph
     );
+    misc::TrackedUniquePtr<Console>::WeakReference getConsole() { return m_console.createWeakReference(); }
 
 public:    // required by UIProvider
     void constructUI() override;
 
-public: // KeyInputListener	
-    bool character(uint64_t char_key_code) override;  //! called when a character key is pressed; The should returns 'true' on success
+public: // KeyInputListener
+    bool keyDown(osinteraction::SystemKey key) override; 
 
 private:
-    std::unique_ptr<Profiler> m_profiler;
-    std::unique_ptr<Console> m_console;
+    BottomMenu(
+        Globals const& globals, 
+        dx::d3d12::BasicRenderingServices const& basic_rendering_services,
+        concurrency::TaskGraph const& task_graph
+    );
+
+private:
+    misc::TrackedUniquePtr<Profiler> m_profiler;
+    misc::TrackedUniquePtr<Console> m_console;
+    std::unordered_map<osinteraction::SystemKey, MenuItem*> m_hotkeys;
 };
 
 }

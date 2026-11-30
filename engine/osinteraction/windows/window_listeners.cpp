@@ -84,6 +84,14 @@ SystemKey transformSystemKey(uint64_t wparam, uint64_t lparam)
     case VK_SUBTRACT:   return SystemKey::subtract;
     case VK_DECIMAL:    return SystemKey::decimal;
 
+    case VK_OEM_PLUS:     return SystemKey::oem_plus;
+    case VK_OEM_COMMA:    return SystemKey::oem_comma;
+    case VK_OEM_MINUS:    return SystemKey::oem_minus;
+    case VK_OEM_PERIOD:   return SystemKey::oem_period;
+    case VK_OEM_1:        return SystemKey::oem_1;
+    case VK_OEM_2:        return SystemKey::oem_2;
+    case VK_OEM_3:        return SystemKey::oem_3;
+
 
         // keys from 0 to 9
     case 0x30:

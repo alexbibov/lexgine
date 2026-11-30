@@ -1,5 +1,6 @@
 #include <cstring>
 #include "imgui.h"
+#include "engine/core/misc/tracked_unique_ptr.h"
 #include "console.h"
 
 namespace lexgine::core::ui
@@ -30,16 +31,11 @@ ImVec4 getColorForLogMessage(misc::LogMessageType message_type)
 
 }  // namespace
 
-Console::Console(
-    Globals const& globals,
-    dx::d3d12::BasicRenderingServices
-    const& basic_rendering_services,
-    concurrency::TaskGraph const& task_graph
-)
-    : m_globals{ globals }
-    , m_basic_rendering_services{ basic_rendering_services }
+Console::Console(Globals const& globals)
+    : MenuItem{ "Console" }
+    , m_globals{ globals }
 {
-    misc::Log::retrieve()->registerLogListener(
+    /*misc::Log::retrieve()->registerLogListener(
         []
         (spdlog::details::log_msg const& msg)
         {
@@ -48,7 +44,7 @@ Console::Console(
                 console_ptr.lock()->addLogEntry(msg);
             }
         }
-    );
+    );*/
 
     {
         interaction::console::CommandSpec logging_test_command{
@@ -114,7 +110,69 @@ Console::Console(
     }
 }
 
-void Console::draw()
+void Console::addLogEntry(spdlog::details::log_msg const& msg)
+{
+    misc::LogMessageType message_type{};
+    switch (msg.level)
+    {
+    case spdlog::level::trace:
+        message_type = misc::LogMessageType::trace;
+        break;
+    case spdlog::level::debug:
+        message_type = misc::LogMessageType::debug;
+        break;
+    case spdlog::level::info:
+        message_type = misc::LogMessageType::information;
+        break;
+    case spdlog::level::warn:
+        message_type = misc::LogMessageType::exclamation;
+        break;
+    case spdlog::level::err:
+        message_type = misc::LogMessageType::error;
+        break;
+    case spdlog::level::critical:
+        message_type = misc::LogMessageType::critical;
+        break;
+    case spdlog::level::off:
+        return;
+    }
+
+    // Split the payload on newlines so each LogEntry is always a single visual line.
+    // This is required for ImGuiListClipper (which assumes uniform item height) and
+    // for correct scroll-to-bottom behaviour.
+    std::string_view payload{ msg.payload.data(), msg.payload.size() };
+    size_t start = 0;
+    do
+    {
+        size_t eol = payload.find_first_of("\r\n", start);
+        if (eol == std::string_view::npos)
+        {
+            eol = payload.find_first_of("\n", start);
+        }
+        size_t line_end = (eol == std::string_view::npos) ? payload.size() : eol;
+
+        std::string line{ payload.substr(start, line_end - start) };
+
+        // Advance past the line ending (\r, \n, or \r\n).
+        start = line_end;
+        while (start < payload.size() && (payload[start] == '\r' || payload[start] == '\n'))
+        {
+            ++start;
+        }
+
+        if (m_logging_buffer.size() < c_logging_buffer_size)
+        {
+            m_logging_buffer.push_back({ .message = std::move(line), .message_type = message_type });
+        }
+        else
+        {
+            m_logging_buffer[m_logging_buffer_oldest_entry] = { .message = std::move(line), .message_type = message_type };
+            m_logging_buffer_oldest_entry = (m_logging_buffer_oldest_entry + 1) % c_logging_buffer_size;
+        }
+    } while (start < payload.size());
+}
+
+void Console::drawServiceWindow()
 {
     // Rigid top attachment: use main viewport, set pos/size every frame, disable decorations/move/resize.
     ImGuiViewport* vp = ImGui::GetMainViewport();
@@ -294,79 +352,6 @@ void Console::draw()
 
     //ImGui::PopItemWidth();
     ImGui::End();
-}
-
-bool Console::character(uint64_t char_key_code)
-{
-    if (char_key_code == '`')
-    {
-        setEnabledState(!isEnabled());
-    }
-
-    return true;
-}
-
-void Console::addLogEntry(spdlog::details::log_msg const& msg)
-{
-    misc::LogMessageType message_type{};
-    switch (msg.level)
-    {
-    case spdlog::level::trace:
-        message_type = misc::LogMessageType::trace;
-        break;
-    case spdlog::level::debug:
-        message_type = misc::LogMessageType::debug;
-        break;
-    case spdlog::level::info:
-        message_type = misc::LogMessageType::information;
-        break;
-    case spdlog::level::warn:
-        message_type = misc::LogMessageType::exclamation;
-        break;
-    case spdlog::level::err:
-        message_type = misc::LogMessageType::error;
-        break;
-    case spdlog::level::critical:
-        message_type = misc::LogMessageType::critical;
-        break;
-    case spdlog::level::off:
-        return;
-    }
-
-    // Split the payload on newlines so each LogEntry is always a single visual line.
-    // This is required for ImGuiListClipper (which assumes uniform item height) and
-    // for correct scroll-to-bottom behaviour.
-    std::string_view payload{ msg.payload.data(), msg.payload.size() };
-    size_t start = 0;
-    do
-    {
-        size_t eol = payload.find_first_of("\r\n", start);
-        if (eol == std::string_view::npos)
-        {
-            eol = payload.find_first_of("\n", start);
-        }
-        size_t line_end = (eol == std::string_view::npos) ? payload.size() : eol;
-        
-        std::string line{ payload.substr(start, line_end - start) };
-
-        // Advance past the line ending (\r, \n, or \r\n).
-        start = line_end;
-        while (start < payload.size() && (payload[start] == '\r' || payload[start] == '\n'))
-        {
-            ++start;
-        }
-
-        if (m_logging_buffer.size() < c_logging_buffer_size)
-        {
-            m_logging_buffer.push_back({ .message = std::move(line), .message_type = message_type });
-        }
-        else
-        {
-            m_logging_buffer[m_logging_buffer_oldest_entry] = { .message = std::move(line), .message_type = message_type };
-            m_logging_buffer_oldest_entry = (m_logging_buffer_oldest_entry + 1) % c_logging_buffer_size;
-        }
-    }
-    while (start < payload.size());
 }
 
 int Console::InputTextCallbackFn(ImGuiInputTextCallbackData* data)

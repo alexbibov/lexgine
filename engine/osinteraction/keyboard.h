@@ -43,6 +43,9 @@ enum class LEXGINE_CPP_API SystemKey
     mouse_left_button, mouse_right_button, mouse_middle_button,
     mouse_x_button_1, mouse_x_button_2,
 
+    oem_plus, oem_comma, oem_minus, oem_period,
+    oem_1, oem_2, oem_3,
+
     unknown
 };
 
