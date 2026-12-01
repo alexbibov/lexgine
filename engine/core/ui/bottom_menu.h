@@ -46,6 +46,7 @@ private:
 private:
     misc::TrackedUniquePtr<Profiler> m_profiler;
     misc::TrackedUniquePtr<Console> m_console;
+    misc::TrackedUniquePtr<DebugTextureViewer> m_debug_texture_viewer;
     std::unordered_map<osinteraction::SystemKey, MenuItem*> m_hotkeys;
 };
 

@@ -3,6 +3,7 @@
 #include "engine/core/misc/log.h"
 #include "engine/core/ui/profiler.h"
 #include "engine/core/ui/console.h"
+#include "engine/core/ui/debug_texture_viewer.h"
 #include "bottom_menu.h"
 
 namespace lexgine::core::ui
@@ -53,6 +54,7 @@ BottomMenu::BottomMenu(
 )
     : m_profiler{ globals, basic_rendering_services, task_graph }
     , m_console{ globals }
+    , m_debug_texture_viewer{ globals }
 {
     misc::Log::retrieve()->registerLogListener(
         [console_ref = m_console.createWeakReference()](const spdlog::details::log_msg& msg) mutable
@@ -66,6 +68,7 @@ BottomMenu::BottomMenu(
     );
     m_hotkeys[osinteraction::SystemKey::oem_3] = m_console.get();
     m_hotkeys[osinteraction::SystemKey::P] = m_profiler.get();
+    m_hotkeys[osinteraction::SystemKey::T] = m_debug_texture_viewer.get();
 }
 
 void BottomMenu::constructUI()
@@ -81,6 +84,8 @@ void BottomMenu::constructUI()
         drawToggleButton(*m_console);
         ImGui::SameLine();
         drawToggleButton(*m_profiler);
+        ImGui::SameLine();
+        drawToggleButton(*m_debug_texture_viewer);
     }
     ImGui::End();
 
@@ -91,6 +96,10 @@ void BottomMenu::constructUI()
     if (m_profiler->getEnabledState())
     {
         m_profiler->drawServiceWindow();
+    }
+    if (m_debug_texture_viewer->getEnabledState())
+    {
+        m_debug_texture_viewer->drawServiceWindow();
     }
 }
 
