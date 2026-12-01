@@ -34,6 +34,8 @@ public:
         m_gbuffer = p_gbuffer;
     }
 
+
+
 public:  // Required by RenderinWork
     void updateRenderingConfiguration(
         RenderingConfigurationUpdateFlags update_flags,

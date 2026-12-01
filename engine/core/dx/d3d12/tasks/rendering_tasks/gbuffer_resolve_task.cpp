@@ -34,11 +34,11 @@ GBufferResolveTask::GBufferResolveTask(Globals& globals, BasicRenderingServices&
 
     HLSLFileTranslationUnit translation_unit_vs{ m_globals, "resolve.vs", "resolve/resolve.vs.hlsl" };
     caches::HLSLShaderHandle vs_handle = hlsl_shader_blob_cache.createHLSLShaderBlobCompilationContract(
-        translation_unit_vs, dx::dxcompilation::ShaderModel::model_60, dx::dxcompilation::ShaderType::vertex, "VSMain");
+        translation_unit_vs, dx::dxcompilation::ShaderModel::model_61, dx::dxcompilation::ShaderType::vertex, "VSMain");
 
     HLSLFileTranslationUnit translation_unit_ps{ m_globals, "resolve.ps", "resolve/resolve.ps.hlsl" };
     caches::HLSLShaderHandle ps_handle = hlsl_shader_blob_cache.createHLSLShaderBlobCompilationContract(
-        translation_unit_ps, dx::dxcompilation::ShaderModel::model_60, dx::dxcompilation::ShaderType::pixel, "PSMain");
+        translation_unit_ps, dx::dxcompilation::ShaderModel::model_61, dx::dxcompilation::ShaderType::pixel, "PSMain");
 
     dx::dxcompilation::ShaderStage* p_vs_stage = m_shader_function.createShaderStage(vs_handle);
     dx::dxcompilation::ShaderStage* p_ps_stage = m_shader_function.createShaderStage(ps_handle);
