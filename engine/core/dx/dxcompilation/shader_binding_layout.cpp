@@ -300,7 +300,7 @@ BindingLayoutCompilationResult compileBindingLayout(std::vector<ReflectedDeclara
         for (size_t j : range.declarations)
         {
             ReflectedDeclaration const& other = declarations[j];
-            if (overlap(other.binding, binding) && (other.binding.kind != binding.kind || other.view != declaration.view))
+            if (overlap(other.binding, binding) && other.view != declaration.view)
             {
                 return std::format("{} and {} overlap but require different views", describe(other), describe(declaration));
             }
