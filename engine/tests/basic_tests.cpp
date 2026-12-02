@@ -39,6 +39,15 @@
 #include <engine/core/dx/d3d12/caches/hlsl_shader_blob_cache.h>
 #include <engine/core/dx/dxcompilation/shader_binding_layout.h>
 
+#include <DirectXPackedVector.h>
+#include <engine/core/dx/d3d12/command_list.h>
+#include <engine/core/dx/d3d12/descriptor_allocator.h>
+#include <engine/core/dx/d3d12/device.h>
+#include <engine/core/dx/d3d12/resource_barrier_pack.h>
+#include <engine/core/dx/d3d12/rtv_descriptor.h>
+#include <engine/core/math/box.h>
+#include <engine/core/tools/texture_resolve_atlas.h>
+
 #include <dxcapi.h>
 #include <d3d12shader.h>
 
@@ -740,6 +749,101 @@ TEST(EngineTests_gpu, TestD3D12PSOXMLParser)
         D3D12PSOXMLParser xml_parser{ globals, *content };
     }
 
+}
+
+
+TEST(EngineTests_gpu, TestTextureResolveAtlasMixedSources)
+{
+    using namespace lexgine;
+    using namespace lexgine::core;
+    using namespace lexgine::core::dx::d3d12;
+
+    EngineSettings settings{};
+    settings.debug_mode = true;
+    settings.global_lookup_prefix = LEXGINE_GLOBAL_LOOKUP_PREFIX;
+    settings.settings_lookup_path = LEXGINE_SETTINGS_PATH;
+    settings.global_settings_json_file = "global_settings.json";
+    Initializer engine_init{ settings };
+    auto& globals = engine_init.globals();
+    auto& device = globals.d3d12().device();
+
+    constexpr auto source_format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS quality{
+        source_format, 4, D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE, 0
+    };
+    if (FAILED(device.native()->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &quality, sizeof(quality)))
+        || quality.NumQualityLevels == 0)
+    {
+        GTEST_SKIP() << "The GPU does not support 4x MSAA for the test texture format";
+    }
+
+    auto make_source = [&](uint32_t samples)
+    {
+        return CommittedResource{ device, ResourceState::base_values::render_target, {},
+            ResourceDescriptor::createTexture2D(2, 2, 1, source_format, 1,
+                ResourceFlags::base_values::render_target, MultiSamplingFormat{ samples, 0 }),
+            AbstractHeapType::_default, HeapCreationFlags::base_values::allow_only_rt_ds };
+    };
+    auto regular = make_source(1);
+    auto multisampled = make_source(4);
+    tools::TextureResolveAtlas atlas{ globals };
+    auto regular_frame = atlas.atlasFrame(atlas.addResourceForResolve(regular, 1));
+    auto ms_frame = atlas.atlasFrame(atlas.addResourceForResolve(multisampled, { 4, 4 }));
+    EXPECT_EQ(regular_frame.target_size, math::Vector2u(1, 1));
+
+    auto rtv = device.persistentDescriptorAllocator(DescriptorHeapType::rtv).allocateDescriptorTable(2);
+    rtv.p_heap->createRenderTargetViewDescriptor(rtv.offset, RTVDescriptor{ regular, RTVTextureInfo{} });
+    rtv.p_heap->createRenderTargetViewDescriptor(rtv.offset + 1, RTVDescriptor{ multisampled, RTVTextureInfo{} });
+    auto commands = device.createCommandList(CommandType::direct, 1);
+    commands.reset();
+    misc::StaticVector<math::Rectangle, CommandList::c_maximal_clear_rectangle_count> right_half{
+        math::Rectangle{ { 1.f, 0.f }, 1.f, 2.f }
+    };
+    commands.clearRenderTargetView(rtv, 0, { 0.f, 0.f, 0.f, 1.f });
+    commands.clearRenderTargetView(rtv, 0, { 1.f, 0.f, 0.f, 1.f }, right_half);
+    commands.clearRenderTargetView(rtv, 1, { 0.f, 0.f, 0.f, 1.f });
+    commands.clearRenderTargetView(rtv, 1, { 0.f, 1.f, 0.f, 1.f }, right_half);
+    atlas.run(commands);
+
+    auto const& output = atlas.atlasTexture();
+    auto desc = output.native()->GetDesc();
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT layout{};
+    uint64_t readback_size{};
+    device.native()->GetCopyableFootprints(&desc, 0, 1, 0, &layout, nullptr, nullptr, &readback_size);
+    CommittedResource readback{ device, ResourceState::base_values::copy_destination, {},
+        ResourceDescriptor::createBuffer(readback_size), AbstractHeapType::readback,
+        HeapCreationFlags::base_values::allow_only_buffers };
+    StaticResourceBarrierPack<1> copy_barrier;
+    copy_barrier.addTransitionBarrier(&output, ResourceState::base_values::pixel_shader, ResourceState::base_values::copy_source);
+    copy_barrier.applyBarriers(commands);
+    commands.copyTextureRegion(
+        TextureCopyLocation{ readback, layout.Offset, layout.Footprint.Format, layout.Footprint.Width,
+            layout.Footprint.Height, layout.Footprint.Depth, layout.Footprint.RowPitch },
+        {}, TextureCopyLocation{ output, 0 }, {});
+    commands.close();
+
+    auto fence = device.createFence();
+    uint64_t completion = fence.nextValueOfSignal();
+    auto& queue = device.defaultCommandQueue();
+    queue.executeCommandList(commands);
+    queue.signal(fence);
+    ASSERT_EQ(fence.native()->SetEventOnCompletion(completion, nullptr), S_OK);
+    ASSERT_EQ(device.native()->GetDeviceRemovedReason(), S_OK);
+
+    auto* pixels = static_cast<std::byte const*>(readback.map());
+    auto channel = [&](unsigned int x, unsigned int y, unsigned int component)
+    {
+        auto const* row = reinterpret_cast<uint16_t const*>(pixels + layout.Offset + y * layout.Footprint.RowPitch);
+        return DirectX::PackedVector::XMConvertHalfToFloat(row[4 * x + component]);
+    };
+    EXPECT_FLOAT_EQ(channel(regular_frame.offset.x, regular_frame.offset.y, 0), 0.5f);
+    EXPECT_FLOAT_EQ(channel(regular_frame.offset.x - 1, regular_frame.offset.y, 0), 0.5f);
+    EXPECT_FLOAT_EQ(channel(ms_frame.offset.x, ms_frame.offset.y, 1), 0.f);
+    EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 1, ms_frame.offset.y, 1), 0.25f);
+    EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 2, ms_frame.offset.y, 1), 0.75f);
+    EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 3, ms_frame.offset.y, 1), 1.f);
+    EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 4, ms_frame.offset.y, 1), 1.f);
+    readback.unmap(0, false);
 }
 
 
