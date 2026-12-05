@@ -73,7 +73,7 @@ private:
     math::Vector2u m_next_frame{ 0, 0 };
     unsigned int m_row_height = 0;
     bool m_atlas_dirty = false;
-    std::unique_ptr<dx::d3d12::CommittedResource> m_atlas_texture;
+    dx::d3d12::CommittedResource m_atlas_texture;
     dx::d3d12::DescriptorTable m_atlas_rtv;
     std::vector<AtlasEntry> m_entries;
     std::array<ResolvePass, 2> m_passes;

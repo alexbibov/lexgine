@@ -145,7 +145,7 @@ Resource const& TextureResolveAtlas::atlasTexture() const
     {
         LEXGINE_THROW_ERROR_FROM_NAMED_ENTITY(this, "Texture resolve atlas: no atlas has been created");
     }
-    return *m_atlas_texture;
+    return m_atlas_texture;
 }
 
 TextureResolveAtlas::AtlasFrame TextureResolveAtlas::atlasFrame(size_t index) const
@@ -155,29 +155,21 @@ TextureResolveAtlas::AtlasFrame TextureResolveAtlas::atlasFrame(size_t index) co
 
 size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, math::Vector2u const& target_size)
 {
-    if (!resource)
-    {
-        LEXGINE_THROW_ERROR_FROM_NAMED_ENTITY(this, "Texture resolve atlas: source texture is empty");
-    }
+    assert(resource);
 
-    auto const& descriptor = resource.descriptor();
-    if (descriptor.dimension != ResourceDimension::texture2d || descriptor.depth != 1
-        || descriptor.flags.isSet(ResourceFlags::base_values::deny_shader_resource)
-        || (m_atlas_texture && resource == *m_atlas_texture))
-    {
-        LEXGINE_THROW_ERROR_FROM_NAMED_ENTITY(this, "Texture resolve atlas: source must be a shader-readable, non-array 2D texture other than the atlas");
-    }
+    ResourceDescriptor const& descriptor = resource.descriptor();
+    assert(descriptor.dimension == ResourceDimension::texture2d && descriptor.depth == 1
+        && !descriptor.flags.isSet(ResourceFlags::base_values::deny_shader_resource)
+        && resource != m_atlas_texture);
+    
 
     constexpr unsigned int border_width = 2 * c_atlas_frame_border;
-    if (target_size.x == 0 || target_size.y == 0
-        || target_size.x > c_atlas_dimension - border_width || target_size.y > c_atlas_dimension - border_width)
-    {
-        LEXGINE_THROW_ERROR_FROM_NAMED_ENTITY(this, "Texture resolve atlas: target dimensions must fit in the atlas with a one-pixel border");
-    }
+    assert(target_size.x != 0 && target_size.y != 0
+        && target_size.x <= c_atlas_dimension - border_width && target_size.y <= c_atlas_dimension - border_width);
 
     unsigned int width = target_size.x + border_width;
     unsigned int height = target_size.y + border_width;
-    auto next_frame = m_next_frame;
+    math::Vector2u next_frame = m_next_frame;
     auto row_height = m_row_height;
     if (next_frame.x + width > c_atlas_dimension)
     {
@@ -230,10 +222,15 @@ size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, unsi
 
 void TextureResolveAtlas::prepareAtlas()
 {
-    auto atlas = std::make_unique<CommittedResource>(m_device, ResourceState::base_values::pixel_shader,
+    ResourceDescriptor atlas_descriptor = ResourceDescriptor::createTexture2D(m_atlas_size.x, m_atlas_size.y, 1, c_atlas_format, 1, ResourceFlags::base_values::render_target);
+    auto atlas = CommittedResource{
+        m_device, 
+        ResourceState::base_values::pixel_shader,
         misc::Optional<ResourceOptimizedClearValue>{},
-        ResourceDescriptor::createTexture2D(m_atlas_size.x, m_atlas_size.y, 1, c_atlas_format, 1, ResourceFlags::base_values::render_target),
-        AbstractHeapType::_default, HeapCreationFlags::base_values::allow_only_rt_ds);
+        atlas_descriptor,
+        AbstractHeapType::_default, 
+        HeapCreationFlags::base_values::allow_only_rt_ds 
+    };
 
     std::array<std::vector<ShaderAtlasEntry>, 2> entries_by_pass;
     for (auto const& entry : m_entries)
@@ -274,7 +271,7 @@ void TextureResolveAtlas::prepareAtlas()
         pass.instance_count = static_cast<uint32_t>(entries.size());
     }
 
-    m_atlas_rtv.p_heap->createRenderTargetViewDescriptor(m_atlas_rtv.offset, RTVDescriptor{ *atlas, RTVTextureInfo{} });
+    m_atlas_rtv.p_heap->createRenderTargetViewDescriptor(m_atlas_rtv.offset, RTVDescriptor{ atlas, RTVTextureInfo{} });
     m_atlas_texture = std::move(atlas);
     m_atlas_dirty = false;
 }
@@ -298,8 +295,8 @@ void TextureResolveAtlas::run(CommandList& command_list)
     constexpr auto target_state = ResourceState::base_values::render_target;
     DynamicResourceBarrierPack before;
     DynamicResourceBarrierPack after;
-    before.addTransitionBarrier(m_atlas_texture.get(), shader_state, target_state);
-    after.addTransitionBarrier(m_atlas_texture.get(), target_state, shader_state);
+    before.addTransitionBarrier(&m_atlas_texture, shader_state, target_state);
+    after.addTransitionBarrier(&m_atlas_texture, target_state, shader_state);
 
     std::unordered_set<ID3D12Resource*> transitioned;
     for (auto const& entry : m_entries)
