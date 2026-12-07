@@ -12,6 +12,17 @@
 namespace lexgine::core::dx::d3d12::rendering
 {
 
+enum class GbufferActiveView
+{
+    Lit,
+    Albedo,
+    Normals,
+    Metallic,
+    Roughness,
+    Emission,
+    Depth
+};
+
 class Gbuffer final
 {
 public:
@@ -48,6 +59,8 @@ private:
     PlacedResource m_resolved_albedo;  // non-multisampled copy of the albedo target; exists only when MSAA is enabled
     std::unique_ptr<RenderingTarget> m_rendering_target;
     uint32_t m_width, m_height;
+
+    GbufferActiveView m_active_view{ GbufferActiveView::Lit };
 };
 
 }

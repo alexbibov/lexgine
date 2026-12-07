@@ -1,8 +1,6 @@
 #ifndef ATLAS_RESOLVE_H
 #define ATLAS_RESOLVE_H
 
-#include "common/common.hlsli"
-
 struct AtlasEntry
 {
     uint2 offset;

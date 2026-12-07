@@ -5,14 +5,18 @@
 #include <optional>
 
 #include "engine/core/lexgine_core_fwd.h"
+
 #include "engine/core/concurrency/schedulable_task.h"
+
 #include "engine/core/dx/d3d12/lexgine_core_dx_d3d12_fwd.h"
 #include "engine/core/dx/d3d12/tasks/lexgine_core_dx_d3d12_tasks_fwd.h"
 #include "engine/core/dx/d3d12/caches/lexgine_core_dx_d3d12_caches_fwd.h"
-#include "engine/core/dx/dxcompilation/shader_function.h"
 #include "engine/core/dx/d3d12/rendering/lexgine_core_dx_d3d12_rendering_fwd.h"
 
-#include "lexgine_core_dx_d3d12_tasks_rendering_tasks_fwd.h"
+#include "engine/core/dx/dxcompilation/shader_function.h"
+
+#include "engine/core/tools/texture_resolve_atlas.h"
+
 #include "rendering_work.h"
 
 namespace lexgine::core::dx::d3d12::tasks::rendering_tasks
@@ -57,15 +61,10 @@ private:
     Globals& m_globals;
     Device& m_device;
     BasicRenderingServices& m_basic_rendering_services;
+    tools::TextureResolveAtlas m_gbuffer_resolve_atlas;
     rendering::Gbuffer* m_gbuffer{ nullptr };
     CommandList* m_cmd_list_ptr;
     dxcompilation::ShaderFunction m_shader_function;
-    std::optional<dxcompilation::ShaderFunctionDescriptorTable> m_texture_table;
-    std::optional<dxcompilation::ShaderFunctionDescriptorTable> m_sampler_table;
-    caches::RootSignatureHandle m_rs_handle { nullptr };
-    caches::GraphicsPSOHandle m_pso_handle { nullptr };
-    PipelineState const* m_pso{ nullptr };
-    CompiledRootSignature const* m_compiled_rs{ nullptr };
 };
 
 }

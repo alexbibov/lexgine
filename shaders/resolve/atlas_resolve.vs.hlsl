@@ -1,3 +1,4 @@
+#include "common/common.hlsli"
 #include "atlas_resolve.hlsli"
 
 StructuredBuffer<AtlasEntry> atlas_entries : register(t0, PASS_SPACE);

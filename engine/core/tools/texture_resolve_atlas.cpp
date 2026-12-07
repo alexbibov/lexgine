@@ -51,9 +51,9 @@ TextureResolveAtlas::TextureResolveAtlas(Globals& globals)
     , m_passes{ ResolvePass{ globals }, ResolvePass{ globals } }
 {
     auto& shader_cache = globals.d3d12().hlslShaderBlobCache();
-    caches::HLSLFileTranslationUnit vs{ globals, "atlas_resolve.vs", "atlas_resolve.vs.hlsl" };
-    caches::HLSLFileTranslationUnit ps{ globals, "atlas_resolve.ps", "atlas_resolve.ps.hlsl" };
-    caches::HLSLFileTranslationUnit ps_ms{ globals, "atlas_resolve_ms.ps", "atlas_resolve.ps.hlsl" };
+    caches::HLSLFileTranslationUnit vs{ globals, "atlas_resolve.vs", "resolve/atlas_resolve.vs.hlsl" };
+    caches::HLSLFileTranslationUnit ps{ globals, "atlas_resolve.ps", "resolve/atlas_resolve.ps.hlsl" };
+    caches::HLSLFileTranslationUnit ps_ms{ globals, "atlas_resolve_ms.ps", "resolve/atlas_resolve.ps.hlsl" };
     auto vs_handle = shader_cache.createHLSLShaderBlobCompilationContract(
         vs, dxcompilation::ShaderModel::model_61, dxcompilation::ShaderType::vertex, "VSMain");
     std::array ps_handles{

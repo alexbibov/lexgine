@@ -16,46 +16,30 @@
 #include "gbuffer_resolve_task.h"
 
 
-using namespace lexgine::core;
-using namespace lexgine::core::dx::d3d12;
-using namespace lexgine::core::dx::d3d12::tasks::rendering_tasks;
-using namespace lexgine::core::dx::d3d12::caches;
-
+namespace lexgine::core::dx::d3d12::tasks::rendering_tasks
+{
 
 GBufferResolveTask::GBufferResolveTask(Globals& globals, BasicRenderingServices& rendering_services)
     : RenderingWork{ globals, "GBuffer resolve task", CommandType::direct }
     , m_globals{ globals }
     , m_device{ globals.d3d12().device() }
     , m_basic_rendering_services{ rendering_services }
-    , m_shader_function{ m_globals, dx::dxcompilation::ShaderFunctionRootUniformBuffers::base_values::None }
+    , m_gbuffer_resolve_atlas{ globals }
     , m_cmd_list_ptr{ addCommandList() }
 {
-    HLSLShaderBlobCache& hlsl_shader_blob_cache = globals.d3d12().hlslShaderBlobCache();
-
-    HLSLFileTranslationUnit translation_unit_vs{ m_globals, "resolve.vs", "resolve/resolve.vs.hlsl" };
-    caches::HLSLShaderHandle vs_handle = hlsl_shader_blob_cache.createHLSLShaderBlobCompilationContract(
-        translation_unit_vs, dx::dxcompilation::ShaderModel::model_61, dx::dxcompilation::ShaderType::vertex, "VSMain");
-
-    HLSLFileTranslationUnit translation_unit_ps{ m_globals, "resolve.ps", "resolve/resolve.ps.hlsl" };
-    caches::HLSLShaderHandle ps_handle = hlsl_shader_blob_cache.createHLSLShaderBlobCompilationContract(
-        translation_unit_ps, dx::dxcompilation::ShaderModel::model_61, dx::dxcompilation::ShaderType::pixel, "PSMain");
-
-    dx::dxcompilation::ShaderStage* p_vs_stage = m_shader_function.createShaderStage(vs_handle);
-    dx::dxcompilation::ShaderStage* p_ps_stage = m_shader_function.createShaderStage(ps_handle);
-    p_vs_stage->build();
-    p_ps_stage->build();
-    m_shader_function.collectInputResourceBindings();
-    m_rs_handle = m_shader_function.buildInputResourceBindings();
-
-    m_texture_table = m_shader_function.createDescriptorTable(
-        m_shader_function.findDescriptorTable(dx::dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav).value(),
-        m_device.persistentDescriptorAllocator(DescriptorHeapType::cbv_srv_uav));
-    m_sampler_table = m_shader_function.createDescriptorTable(
-        m_shader_function.findDescriptorTable(dx::dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler).value(),
-        m_device.persistentDescriptorAllocator(DescriptorHeapType::sampler));
-    m_shader_function.bindSampler(*m_sampler_table, "linear_sampler",
-        FilterPack { MinificationFilter::linear, MagnificationFilter::linear, 1, WrapMode::clamp, WrapMode::clamp, WrapMode::clamp },
-        math::Vector4f { 0.f });
+    caches::HLSLShaderBlobCache& shader_cache = globals.d3d12().hlslShaderBlobCache();
+    caches::HLSLFileTranslationUnit vs_translation_unit{ globals, "fullscreen_resolve.vs", "resolve/fullscreen_resolve.vs.hlsl" };
+    caches::HLSLFileTranslationUnit ps_translation_unit{ globals, "fullscreen_resolve.ps", "resolve/fullscreen_resolve.ps.hlsl" };
+    caches::HLSLShaderHandle vs_handle = shader_cache.createHLSLShaderBlobCompilationContract(
+        vs_translation_unit, dxcompilation::ShaderModel::model_61, dxcompilation::ShaderType::vertex, "VSMain"
+    );
+    caches::HLSLShaderHandle ps_handle = shader_cache.createHLSLShaderBlobCompilationContract(
+        vs_translation_unit, dxcompilation::ShaderModel::model_61, dxcompilation::ShaderType::pixel, "PSMain"
+    );
+    caches::HLSLShaderHandle psms_handle = shader_cache.createHLSLShaderBlobCompilationContract(
+        vs_translation_unit, dxcompilation::ShaderModel::model_61, dxcompilation::ShaderType::pixel, "PSMain", { { "MS_RESOLVE", "1" } }
+    );
+    shader_cache.createShaderBlobs();
 }
 
 void GBufferResolveTask::updateRenderingConfiguration(RenderingConfigurationUpdateFlags update_flags, RenderingConfiguration const& rendering_configuration)
@@ -138,4 +122,6 @@ bool GBufferResolveTask::doTask(uint8_t worker_id, uint64_t user_data)
     m_cmd_list_ptr->drawInstanced(3, 1, 0, 0);
 
     return true;
+}
+
 }
