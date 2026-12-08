@@ -39,12 +39,26 @@ public:
     }
 
 
-
 public:  // Required by RenderinWork
     void updateRenderingConfiguration(
         RenderingConfigurationUpdateFlags update_flags,
         RenderingConfiguration const& rendering_configuration
     ) override;
+
+private:
+    struct ResolvePass
+    {
+        dxcompilation::ShaderFunction shader_function;
+        caches::RootSignatureHandle rs_handle;
+        caches::GraphicsPSOHandle pso_handle;
+        PipelineState const* p_baked_pso { nullptr };
+        CompiledRootSignature const* p_compiled_rs { nullptr };
+
+        ResolvePass(Globals& globals)
+            : shader_function{ globals, dxcompilation::ShaderFunctionRootUniformBuffers::base_values::None }
+        {
+        }
+    };
 
 private:    // required by AbstractTask interface
     bool doTask(uint8_t worker_id, uint64_t user_data) override;
@@ -64,7 +78,8 @@ private:
     tools::TextureResolveAtlas m_gbuffer_resolve_atlas;
     rendering::Gbuffer* m_gbuffer{ nullptr };
     CommandList* m_cmd_list_ptr;
-    dxcompilation::ShaderFunction m_shader_function;
+    ResolvePass m_resolve_pass;
+    ResolvePass m_resolve_pass_ms;
 };
 
 }
