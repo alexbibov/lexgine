@@ -88,15 +88,14 @@ void GBufferResolveTask::updateRenderingConfiguration(RenderingConfigurationUpda
 
 bool GBufferResolveTask::fetchPipeline()
 {
-    if (!m_resolve_pass.p_baked_pso || !m_resolve_pass_ms.p_baked_pso)
+    bool msaa_enabled = m_globals.d3d12().globalSettings().msaaMode() != MSAAMode::none;
+    ResolvePass& pass = msaa_enabled ? m_resolve_pass_ms : m_resolve_pass;
+    if (!pass.p_baked_pso || !pass.p_compiled_rs)
     {
-        m_resolve_pass.p_baked_pso = m_globals.d3d12().psoBlobCache().getGraphicsPipelineState(m_resolve_pass.pso_handle).first;
-        m_resolve_pass_ms.p_baked_pso = m_globals.d3d12().psoBlobCache().getGraphicsPipelineState(m_resolve_pass_ms.pso_handle).first;
-        m_resolve_pass.p_compiled_rs = m_globals.d3d12().rootSignatureBlobCache().getNativeRootSignature(m_resolve_pass.rs_handle).first;
-        m_resolve_pass_ms.p_compiled_rs = m_globals.d3d12().rootSignatureBlobCache().getNativeRootSignature(m_resolve_pass_ms.rs_handle).first;
+        pass.p_baked_pso = m_globals.d3d12().psoBlobCache().getGraphicsPipelineState(pass.pso_handle).first;
+        pass.p_compiled_rs = m_globals.d3d12().rootSignatureBlobCache().getNativeRootSignature(pass.rs_handle).first;
     }
-    return m_resolve_pass.p_baked_pso && m_resolve_pass.p_compiled_rs
-        && m_resolve_pass_ms.p_baked_pso && m_resolve_pass_ms.p_compiled_rs;
+    return pass.p_baked_pso && pass.p_compiled_rs;
 }
 
 bool GBufferResolveTask::doTask(uint8_t worker_id, uint64_t user_data)
