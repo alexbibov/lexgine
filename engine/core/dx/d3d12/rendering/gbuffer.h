@@ -12,15 +12,13 @@
 namespace lexgine::core::dx::d3d12::rendering
 {
 
-enum class GbufferActiveView
+enum class GbufferSurface
 {
-    Lit,
-    Albedo,
-    Normals,
-    Metallic,
-    Roughness,
-    Emission,
-    Depth
+    R8G8B8_albedo_A8_metallness_unorm,
+    R10G10_normals_B10_roughness_A2_reserved_unorm,
+    RG11G11B10_emission_float,
+    R16G16_motion_float,
+    D32_depth_float
 };
 
 class Gbuffer final
@@ -33,14 +31,8 @@ public:
     //! them ready for pixel shader access, so a pass rendering into the GBuffer returns them sample-able
     RenderingTarget const& renderingTarget() const { return *m_rendering_target; }
 
-    //! returns the albedo surface of the GBuffer
-    Resource const& albedo() const { return m_albedo; }
-
-    //! returns 'true' if the albedo target is multisampled and must be resolved before it can be sampled
-    bool needsAlbedoResolve() const { return m_resolved_albedo != nullptr; }
-
-    //! returns the albedo surface to sample: the resolve target when the albedo is multisampled, the albedo surface itself otherwise
-    Resource const& sampleableAlbedo() const { return m_resolved_albedo ? m_resolved_albedo : m_albedo; }
+    //! returns a surface of GBuffer
+    Resource const& surface(GbufferSurface s) const;
 
 private:
     MultiSamplingFormat queryMultisamplingFormat(std::span<DXGI_FORMAT const> dxgi_formats) const;
@@ -50,17 +42,16 @@ private:
     GlobalSettings& m_globals_settings;
     Device& m_device;
     std::unique_ptr<Heap> m_heap;
-    PlacedResource m_albedo;  // RGB components of albedo (DXGI_FORMAT_R11G11B10_FLOAT)
-    PlacedResource m_nmre;  // normals (RG), metallic (LS 8 bits of B-channel) and roughness (MS 8 bits of B-channel), and A is the red components (DXGI_FORMAT_R16G16B16A16_FLOAT)
-    PlacedResource m_emission;  // emission intensity (RG channels contain its green and blue components) (DXGI_FORMAT_R16G16_FLOAT)
+    PlacedResource m_albedo;  // RGB components of albedo and metallness (DXGI_FORMAT_R8G8B8A8_UNORM)
+    PlacedResource m_nr; // normals (RG), and roughness (B), alpha-channel is reserved (DXGI_FORMAT_R10G10B10A2_UNORM)
+    PlacedResource m_emission;  // Indirect illumination (emission/bloom) (DXGI_FORMAT_R11G11B10_FLOAT)
+    PlacedResource m_motion;  // motion vectors (DXGI_FORMAT_R16G16_FLOAT)
     PlacedResource m_depth;  // depth target (DXGI_FORMAT_D32_FLOAT)
 
     std::unique_ptr<Heap> m_resolved_heap;  // heap holding the non-multisampled copies of the GBuffer targets; exists only when MSAA is enabled
     PlacedResource m_resolved_albedo;  // non-multisampled copy of the albedo target; exists only when MSAA is enabled
     std::unique_ptr<RenderingTarget> m_rendering_target;
     uint32_t m_width, m_height;
-
-    GbufferActiveView m_active_view{ GbufferActiveView::Lit };
 };
 
 }

@@ -112,7 +112,7 @@ bool GBufferResolveTask::doTask(uint8_t worker_id, uint64_t user_data)
         return true;
     }
 
-    if (m_gbuffer->needsAlbedoResolve())
+    /*if (m_gbuffer->needsAlbedoResolve())
     {
         Resource const& albedo = m_gbuffer->albedo();
         Resource const& resolved_albedo = m_gbuffer->sampleableAlbedo();
@@ -128,7 +128,7 @@ bool GBufferResolveTask::doTask(uint8_t worker_id, uint64_t user_data)
         from_resolve.addTransitionBarrier(&albedo, ResourceState::base_values::resolve_source, ResourceState::base_values::pixel_shader);
         from_resolve.addTransitionBarrier(&resolved_albedo, ResourceState::base_values::resolve_destination, ResourceState::base_values::pixel_shader);
         from_resolve.applyBarriers(*m_cmd_list_ptr);
-    }
+    }*/
 
     m_cmd_list_ptr->setPipelineState(*m_resolve_pass.p_baked_pso);
     m_cmd_list_ptr->setRootSignature(*m_resolve_pass.p_compiled_rs);

@@ -22,6 +22,17 @@
 namespace lexgine::core::dx::d3d12::tasks::rendering_tasks
 {
 
+enum class GbufferActiveView
+{
+    Lit,
+    Albedo,
+    Normals,
+    Metallic,
+    Roughness,
+    Emission,
+    Depth
+};
+
 class GBufferResolveTask final : public RenderingWork
 {
 public:
@@ -80,6 +91,7 @@ private:
     CommandList* m_cmd_list_ptr;
     ResolvePass m_resolve_pass;
     ResolvePass m_resolve_pass_ms;
+    GbufferActiveView m_active_view{ GbufferActiveView::Lit };
 };
 
 }
