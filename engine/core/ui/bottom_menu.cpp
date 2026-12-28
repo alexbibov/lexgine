@@ -101,6 +101,8 @@ void BottomMenu::constructUI()
     {
         m_debug_texture_viewer->drawServiceWindow();
     }
+
+    m_is_text_input_active.store(ImGui::GetIO().WantTextInput, std::memory_order_relaxed);
 }
 
 bool BottomMenu::keyDown(osinteraction::SystemKey key)
@@ -109,6 +111,10 @@ bool BottomMenu::keyDown(osinteraction::SystemKey key)
     if (p != m_hotkeys.end())
     {
         MenuItem* p_menu_item = p->second;
+        if (m_is_text_input_active.load(std::memory_order_relaxed) && p_menu_item != m_console.get())
+        {
+            return true;
+        }
         p_menu_item->setEnabledState(!p_menu_item->getEnabledState());
     }
     return true;

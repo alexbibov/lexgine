@@ -1,6 +1,7 @@
 #ifndef LEXGINE_CORE_UI_BOTTOM_MENU_H
 #define LEXGINE_CORE_UI_BOTTOM_MENU_H
 
+#include <atomic>
 #include <memory>
 #include <unordered_map>
 
@@ -48,6 +49,7 @@ private:
     misc::TrackedUniquePtr<Console> m_console;
     misc::TrackedUniquePtr<DebugTextureViewer> m_debug_texture_viewer;
     std::unordered_map<osinteraction::SystemKey, MenuItem*> m_hotkeys;
+    std::atomic<bool> m_is_text_input_active{ false };
 };
 
 }

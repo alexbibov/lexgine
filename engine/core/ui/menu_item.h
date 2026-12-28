@@ -1,6 +1,7 @@
 #ifndef LEXGINE_CORE_UI_MENU_ITEM_H
 #define LEXGINE_CORE_UI_MENU_ITEM_H
 
+#include <atomic>
 #include <vector>
 #include <string>
 #include <optional>
@@ -23,15 +24,15 @@ public:
     void addChild(misc::TrackedUniquePtr<MenuItem> const& item);
     void addChild(misc::TrackedUniquePtr<MenuItem>::WeakReference& item);
 
-    void setEnabledState(bool is_enabled) { m_enabled = is_enabled; }
-    bool getEnabledState() const { return m_enabled; }
+    void setEnabledState(bool is_enabled) { m_enabled.store(is_enabled, std::memory_order_relaxed); }
+    bool getEnabledState() const { return m_enabled.load(std::memory_order_relaxed); }
 
     virtual void drawServiceWindow() {};
 
 private:
     std::string m_name;
     std::vector<misc::TrackedUniquePtr<MenuItem>::WeakReference> m_children;
-    bool m_enabled{ false };
+    std::atomic<bool> m_enabled{ false };
 };
 
 }
