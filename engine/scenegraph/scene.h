@@ -312,7 +312,6 @@ private:
     struct MaterialAttachment
     {
         MaterialStaticStateCreateInfoSet::const_iterator create_info_it;
-        MaterialStaticStateSet::const_iterator material_static_state_it;
         std::unordered_map<uint32_t, std::vector<uint32_t>> target_meshes;  // mesh id -> vector of submesh ids, which use the material
     };
 
@@ -398,7 +397,7 @@ private:
     );
 
     MaterialStaticStateCreateInfoSet::const_iterator
-        registerMaterialStaticState(
+        fetchOrRegisterMaterialStaticState(
             tg3_material const& gltf_material,
             const lexgine::core::VertexAttributeSpecificationList& vertex_attributes
         );

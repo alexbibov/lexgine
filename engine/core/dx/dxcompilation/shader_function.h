@@ -47,6 +47,8 @@ struct ShaderFunctionDescriptorTable
 
     DescriptorTableId id = c_invalid_id;
     d3d12::DescriptorTable table{};
+
+    operator bool() const { return id != c_invalid_id; }
 };
 
 class ShaderFunction : public NamedEntity<ShaderFunction>, public ProvidesGlobals

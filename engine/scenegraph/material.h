@@ -89,6 +89,7 @@ public:
     );
 
     void buildPipeline();     //! create PSO compilation contract in PSOBlobCache
+    void allocateDescriptors();    //! allocates persistent descriptor tables required by the associated shaders
 
     core::dx::d3d12::ConstantBufferReflection const& getMaterialParametersUniformBufferReflection() const { return m_material_parameters_cb_reflection; }
     core::dx::d3d12::ConstantBufferReflection const& getObjectParametersUniformBufferReflection() const { return m_object_parameters_cb_reflection; }
@@ -142,7 +143,7 @@ private:
     core::dx::d3d12::caches::RootSignatureHandle m_rs_handle { nullptr };
     core::dx::d3d12::caches::GraphicsPSOHandle m_pso_handle { nullptr };
     std::optional<core::dx::dxcompilation::ShaderFunctionDescriptorTable> m_sampler_table;
-    std::optional<core::dx::dxcompilation::ShaderFunctionDescriptorTable> m_instance_data_table;
+    std::optional<core::dx::dxcompilation::DescriptorTableId> m_instance_data_table_id;
 };
 
 class Material : public core::NamedEntity<Material>
@@ -162,7 +163,7 @@ public:
 
 public:
     Material(MaterialStaticState const& material_static_state);
-    Material(Material&&) noexcept = default;
+    Material(Material&& other) noexcept;
 
     void setStringName(std::string const& entity_string_name);
 
@@ -178,6 +179,9 @@ public:
 
     MaterialStaticState const& getStaticState() const { return m_material_static_state; }
     core::dx::d3d12::ConstantBufferDataMapper const& getMaterialConstants() const { return m_material_parameters_cb_data_mapper; }
+
+private:
+    void bindConstantBufferParameters();
 
 private:
     MaterialStaticState const& m_material_static_state;

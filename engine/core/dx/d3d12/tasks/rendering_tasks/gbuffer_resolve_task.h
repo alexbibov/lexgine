@@ -62,6 +62,8 @@ private:
         dxcompilation::ShaderFunction shader_function;
         caches::RootSignatureHandle rs_handle;
         caches::GraphicsPSOHandle pso_handle;
+        dxcompilation::ShaderFunctionDescriptorTable descriptor_table;
+        dxcompilation::ShaderFunctionDescriptorTable sampler_table;
         PipelineState const* p_baked_pso { nullptr };
         CompiledRootSignature const* p_compiled_rs { nullptr };
 
@@ -78,10 +80,6 @@ private:    // required by AbstractTask interface
 private:
     GBufferResolveTask(Globals& globals, BasicRenderingServices& rendering_services);
 
-    //! retrieves the resolve pipeline state and root signature from the caches if they are not yet available;
-    //! returns 'true' when both are ready for use
-    bool fetchPipeline();
-
 private:
     Globals& m_globals;
     Device& m_device;
@@ -90,7 +88,7 @@ private:
     rendering::Gbuffer* m_gbuffer{ nullptr };
     CommandList* m_cmd_list_ptr;
     ResolvePass m_resolve_pass;
-    ResolvePass m_resolve_pass_ms;
+    bool m_msaa_enabled{ false };
     GbufferActiveView m_active_view{ GbufferActiveView::Lit };
 };
 

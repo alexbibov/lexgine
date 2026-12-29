@@ -132,7 +132,11 @@ void RenderingTasks::defineRenderingConfiguration(RenderingConfiguration const& 
     {
         auto gbuffer_width = static_cast<uint32_t>(rendering_configuration.viewport.width());
         auto gbuffer_height = static_cast<uint32_t>(rendering_configuration.viewport.height());
-        if (gbuffer_width && gbuffer_height) m_gbuffer->init(gbuffer_width, gbuffer_height);
+        if (gbuffer_width && gbuffer_height)
+        {
+            m_gbuffer->init(gbuffer_width, gbuffer_height);
+        }
+        
     }
 
 
@@ -146,7 +150,6 @@ void RenderingTasks::defineRenderingConfiguration(RenderingConfiguration const& 
         m_submesh_rendering_task->updateRenderingConfiguration(flags, m_rendering_configuration);
         m_gbuffer_resolve_task->updateRenderingConfiguration(flags, m_rendering_configuration);
         m_ui_draw_build_cmd_list->updateRenderingConfiguration(flags, m_rendering_configuration);
-
         m_task_sink.start();
     }
 }

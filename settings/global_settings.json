@@ -28,6 +28,7 @@
 	    "scripts/d3d12_PSOs/",
 		"shaders/",
 		"shaders/pbr",
+		"shaders/resolve",
 		"shaders/common"
 	]
 }

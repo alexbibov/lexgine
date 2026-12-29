@@ -31,9 +31,10 @@ GBufferOutput PSMain(VSOutput input) {
         albedo *= material_textures[material_data.albedo_tex_index].Sample(linear_sampler, input.uv).rgb;
     }
 
-    gOut.albedo = albedo;
+    gOut.albedo = float4(albedo, 1.0);
     gOut.normal = float4(1, 0, 0, 1);
-    gOut.emissive = float2(1, 1);
+    gOut.emissive = float3(1, 1, 1);
+    gOut.motion_vector = float2(0, 0);
     return gOut;
 
     // // Normal map (tangent space)

@@ -23,9 +23,10 @@ SamplerState linear_sampler : register(s0, PASS_SPACE); // Shared sampler
 
 // G-buffer structure (output per-fragment)
 struct GBufferOutput {
-    float3 albedo : SV_Target0;   // RGB: albedo (diffuse) color; format R11G11B10
-    float4 normal : SV_Target1;   // RG: // Normals (RG) in view space encoded using octohedral coordinates, metallic (8 LS-bits) and roughness (8 MS-bits) of B, A is red component of emission; format R16G16B16A16
-    float2 emissive : SV_Target2; // RGB: emission color BA-components; format R166B16
+    float4 albedo : SV_Target0;  // Albedo (RGB + metallness A)
+    float4 normal : SV_Target1;  // Normals (RG), and roughness (B), and A reserved for future use
+    float3 emissive : SV_Target2;  // Emission/bloom
+    float2 motion_vector : SV_Target3; // Motion vector (RG)
 };
 
 #endif

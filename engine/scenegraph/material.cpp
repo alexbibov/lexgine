@@ -31,9 +31,11 @@ MaterialPSOCompilationContext::MaterialPSOCompilationContext(core::VertexAttribu
     , depth_stencil_format { DXGI_FORMAT_D32_FLOAT }
 {
     std::fill(render_target_formats, render_target_formats + sizeof(render_target_formats) / sizeof(DXGI_FORMAT), DXGI_FORMAT_UNKNOWN);
-    render_target_formats[0] = DXGI_FORMAT_R11G11B10_FLOAT; // Albedo (RGB)
-    render_target_formats[1] = DXGI_FORMAT_R16G16B16A16_FLOAT; // Normals (RG), metallic (LS-bits) and roughness (MS-bits) of B, A - red component of emission
-    render_target_formats[2] = DXGI_FORMAT_R16G16_FLOAT; // Emission intensity (GB components)
+    render_target_formats[0] = DXGI_FORMAT_R8G8B8A8_UNORM; // Albedo (RGB + metallness A)
+    render_target_formats[1] = DXGI_FORMAT_R10G10B10A2_UNORM; // Normals (RG), and roughness (B)
+    render_target_formats[2] = DXGI_FORMAT_R11G11B10_FLOAT; // Emission/bloom
+    render_target_formats[3] = DXGI_FORMAT_R16G16_FLOAT; // Motion
+
 }
 #pragma endregion
 
@@ -111,29 +113,6 @@ void MaterialStaticState::buildPipeline()
     m_shader_function->collectInputResourceBindings();
     m_rs_handle = m_shader_function->buildInputResourceBindings();
 
-    {
-        core::dx::d3d12::Device& device = m_basic_rendering_services.globals().d3d12().device();
-        if (std::optional<core::dx::dxcompilation::DescriptorTableId> sampler_table_id
-            = m_shader_function->findDescriptorTable(core::dx::dxcompilation::BindingDomain::pass, core::dx::d3d12::DescriptorHeapType::sampler))
-        {
-            m_sampler_table = m_shader_function->createDescriptorTable(*sampler_table_id,
-                device.persistentDescriptorAllocator(core::dx::d3d12::DescriptorHeapType::sampler));
-            m_shader_function->bindSampler(*m_sampler_table, "linear_sampler",
-                core::FilterPack{ core::MinificationFilter::linear_mipmap_linear, core::MagnificationFilter::linear, 16,
-                    core::WrapMode::repeat, core::WrapMode::repeat, core::WrapMode::repeat },
-                core::math::Vector4f{ 0.f });
-        }
-        if (std::optional<core::dx::dxcompilation::DescriptorTableId> instance_data_table_id
-            = m_shader_function->findDescriptorTable(core::dx::dxcompilation::BindingDomain::pass, core::dx::d3d12::DescriptorHeapType::cbv_srv_uav))
-        {
-            m_instance_data_table = m_shader_function->createDescriptorTable(*instance_data_table_id,
-                device.persistentDescriptorAllocator(core::dx::d3d12::DescriptorHeapType::cbv_srv_uav));
-        }
-
-        m_material_parameters_cb_reflection = m_shader_function->getShaderStage(lexgine::core::dx::dxcompilation::ShaderType::pixel)->buildConstantBufferReflection(m_material_parameters_ub_name);
-        m_scene_parameters_cb_reflection = m_shader_function->getShaderStage(lexgine::core::dx::dxcompilation::ShaderType::vertex)->buildConstantBufferReflection(m_scene_parameters_ub_name);
-    }
-
     m_pso_descriptor.vertex_shader = m_shader_function->getShaderStage(core::dx::dxcompilation::ShaderType::vertex)->getShaderBytecode();
     m_pso_descriptor.pixel_shader = m_shader_function->getShaderStage(core::dx::dxcompilation::ShaderType::pixel)->getShaderBytecode();
     if (auto* p_stage = m_shader_function->getShaderStage(core::dx::dxcompilation::ShaderType::hull))
@@ -146,6 +125,26 @@ void MaterialStaticState::buildPipeline()
 
     core::dx::d3d12::caches::PSOBlobCache& pso_blob_cache = m_basic_rendering_services.globals().d3d12().psoBlobCache();
     m_pso_handle = pso_blob_cache.createGraphicsPSOBlobCompilationContract(m_pso_descriptor, m_rs_handle);
+}
+
+void MaterialStaticState::allocateDescriptors()
+{
+    core::dx::d3d12::Device& device = m_basic_rendering_services.globals().d3d12().device();
+    if (std::optional<core::dx::dxcompilation::DescriptorTableId> sampler_table_id
+        = m_shader_function->findDescriptorTable(core::dx::dxcompilation::BindingDomain::pass, core::dx::d3d12::DescriptorHeapType::sampler))
+    {
+        m_sampler_table = m_shader_function->createDescriptorTable(*sampler_table_id,
+            device.persistentDescriptorAllocator(core::dx::d3d12::DescriptorHeapType::sampler));
+        m_shader_function->bindSampler(*m_sampler_table, "linear_sampler",
+            core::FilterPack{ core::MinificationFilter::linear_mipmap_linear, core::MagnificationFilter::linear, 16,
+                core::WrapMode::repeat, core::WrapMode::repeat, core::WrapMode::repeat },
+            core::math::Vector4f{ 0.f });
+    }
+    m_instance_data_table_id = m_shader_function->findDescriptorTable(
+        core::dx::dxcompilation::BindingDomain::pass, core::dx::d3d12::DescriptorHeapType::cbv_srv_uav);
+
+    m_material_parameters_cb_reflection = m_shader_function->getShaderStage(lexgine::core::dx::dxcompilation::ShaderType::pixel)->buildConstantBufferReflection(m_material_parameters_ub_name);
+    m_scene_parameters_cb_reflection = m_shader_function->getShaderStage(lexgine::core::dx::dxcompilation::ShaderType::vertex)->buildConstantBufferReflection(m_scene_parameters_ub_name);
 }
 
 std::optional<uint32_t> MaterialStaticState::bindMaterialTexture(core::dx::d3d12::Resource const& texture) const
@@ -199,16 +198,19 @@ bool MaterialStaticState::bindInstanceData(
     uint64_t first_instance
 ) const
 {
-    if (!m_instance_data_table)
+    if (!m_instance_data_table_id)
     {
-        return true;    // the pipeline does not consume instance data
+        return true;
     }
 
-    bool const bound = m_shader_function->bindTextureBuffer(*m_instance_data_table, "object_data", instance_buffer,
+    core::dx::d3d12::Device& device = m_basic_rendering_services.globals().d3d12().device();
+    core::dx::dxcompilation::ShaderFunctionDescriptorTable instance_data_table =
+        m_shader_function->createDescriptorTable(*m_instance_data_table_id, device.transientDescriptorAllocator());
+    bool const bound = m_shader_function->bindTextureBuffer(instance_data_table, "object_data", instance_buffer,
         first_instance, static_cast<uint32_t>(sizeof(core::math::Matrix4f)));
     if (bound)
     {
-        m_shader_function->setDescriptorTable(target_command_list, *m_instance_data_table);
+        m_shader_function->setDescriptorTable(target_command_list, instance_data_table);
     }
     return bound;
 }
@@ -238,6 +240,33 @@ const char* const Material::c_material_parameters_uniform_buffer_name = "Materia
 Material::Material(MaterialStaticState const& material_static_state)
     : m_material_static_state{ material_static_state }
     , m_material_parameters_cb_data_mapper{ material_static_state.getMaterialParametersUniformBufferReflection() }
+{
+    bindConstantBufferParameters();
+}
+
+Material::Material(Material&& other) noexcept
+    : core::NamedEntity<Material>{ std::move(other) }
+    , m_material_static_state{ other.m_material_static_state }
+    , m_material_parameters_cb_data_mapper{ std::move(other.m_material_parameters_cb_data_mapper) }
+    , m_emissive_factor{ other.m_emissive_factor }
+    , m_alpha_mode{ other.m_alpha_mode }
+    , m_alpha_cutoff{ other.m_alpha_cutoff }
+    , m_is_double_sided{ other.m_is_double_sided }
+    , m_lod_materials{ std::move(other.m_lod_materials) }
+    , m_base_color_factor{ other.m_base_color_factor }
+    , m_metallic_factor{ other.m_metallic_factor }
+    , m_roughness_factor{ other.m_roughness_factor }
+    , m_usage_flags{ other.m_usage_flags }
+    , m_normal_texture_binding_id{ other.m_normal_texture_binding_id }
+    , m_occlusion_texture_binding_id{ other.m_occlusion_texture_binding_id }
+    , m_emissive_texture_binding_id{ other.m_emissive_texture_binding_id }
+    , m_base_color_texture_binding_id{ other.m_base_color_texture_binding_id }
+    , m_metallic_roughness_texture_binding_id{ other.m_metallic_roughness_texture_binding_id }
+{
+    bindConstantBufferParameters();
+}
+
+void Material::bindConstantBufferParameters()
 {
     m_material_parameters_cb_data_mapper.addOrUpdateDataBinding("emissive_factor", m_emissive_factor);
     m_material_parameters_cb_data_mapper.addOrUpdateDataBinding("alpha_mode", m_alpha_mode);

@@ -741,32 +741,45 @@ bool Scene::readScene(tg3_model const& model, unsigned scene_index)
 
     {
         // Create materials 
-
+        std::unordered_map<
+            MaterialStaticStateCreateInfo,
+            MaterialStaticStateSet::const_iterator, 
+            MaterialStaticStateCreateInfoHasher, 
+            MaterialStaticStateCreateInfoComparator
+        > mss_init_lut{};
+        m_materials.reserve(m_material_attachements.size());
         for (auto& [gltf_source_material_id, material_attachment] : m_material_attachements)
         {
             tg3_material const& source_material = model.materials[gltf_source_material_id];
-
-            MaterialShaderDesc shader_desc{};
-            shader_desc.vertex_shader = material_attachment.create_info_it->vertex_shader;
-            shader_desc.hull_shader = material_attachment.create_info_it->hull_shader;
-            shader_desc.domain_shader = material_attachment.create_info_it->domain_shader;
-            shader_desc.geometry_shader = material_attachment.create_info_it->geometry_shader;
-            shader_desc.pixel_shader = material_attachment.create_info_it->pixel_shader;
-
-            shader_desc.material_parameters_uniform_buffer_name = "material_data";
-            shader_desc.scene_parameters_uniform_buffer_name = "environment_data";
-
-            MaterialPSOCompilationContext pso_context{ material_attachment.create_info_it->vertex_data_format, source_material.double_sided != 0 };
-
-            MaterialStaticState mss{ m_basic_rendering_services, pso_context, shader_desc };
-            mss.buildPipeline();
-            auto [it, res] = m_material_static_states.emplace(std::move(mss));
-            assert(res);
-            material_attachment.material_static_state_it = it;
-
             uint32_t new_material_id = static_cast<uint32_t>(m_materials.size());
             index_map.material_ids[gltf_source_material_id] = static_cast<int>(new_material_id);
-            m_materials.emplace_back(*it);
+
+            auto mss_init_lut_it = mss_init_lut.find(*material_attachment.create_info_it);
+            if (mss_init_lut_it == mss_init_lut.end())
+            {
+                MaterialShaderDesc shader_desc{};
+                shader_desc.vertex_shader = material_attachment.create_info_it->vertex_shader;
+                shader_desc.hull_shader = material_attachment.create_info_it->hull_shader;
+                shader_desc.domain_shader = material_attachment.create_info_it->domain_shader;
+                shader_desc.geometry_shader = material_attachment.create_info_it->geometry_shader;
+                shader_desc.pixel_shader = material_attachment.create_info_it->pixel_shader;
+                shader_desc.material_parameters_uniform_buffer_name = "material_data";
+                shader_desc.scene_parameters_uniform_buffer_name = "environment_data";
+
+                MaterialPSOCompilationContext pso_context{ material_attachment.create_info_it->vertex_data_format, source_material.double_sided != 0 };
+
+                MaterialStaticState mss{ m_basic_rendering_services, pso_context, shader_desc };
+                mss.buildPipeline();
+
+                mss.allocateDescriptors();
+                auto [it, res] = m_material_static_states.emplace(std::move(mss));
+                assert(res);
+
+                res = mss_init_lut.emplace(std::make_pair(*material_attachment.create_info_it, it)).second;
+                assert(res);
+            }
+
+            m_materials.emplace_back(*mss_init_lut.at(*material_attachment.create_info_it));
             Material& material = m_materials.back();
 
             material.setStringName(std::string{ source_material.name.data, source_material.name.len });
@@ -1372,8 +1385,7 @@ bool Scene::loadMeshes(
                 int32_t material_id = mesh_primitive.material;
                 tg3_material const& gltf_source_material = model.materials[material_id];
                 auto material_static_state_create_info_it = 
-                    registerMaterialStaticState(gltf_source_material, all_vertex_attributes);
-                auto material_attachment_it = m_material_attachements.find(material_id);
+                    fetchOrRegisterMaterialStaticState(gltf_source_material, all_vertex_attributes);
                 MaterialAttachment& attachment = m_material_attachements[material_id];
                 attachment.create_info_it = material_static_state_create_info_it;
                 attachment.target_meshes[mesh_id_in_scene].push_back(submesh_id);
@@ -1443,7 +1455,7 @@ bool Scene::loadAnimations(tg3_model const& model, GltfToSceneIndexMap& index_ma
 }
 
 Scene::MaterialStaticStateCreateInfoSet::const_iterator
-    Scene::registerMaterialStaticState(
+    Scene::fetchOrRegisterMaterialStaticState(
         tg3_material const& gltf_material,
         const lexgine::core::VertexAttributeSpecificationList& vertex_attributes
     )

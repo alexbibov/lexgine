@@ -27,7 +27,7 @@ lexgine::EngineSettings createEngineSettings()
     auto engineApi = settings.getEngineApi();
 
     settings.setDebugMode(true);
-    settings.setEnableDred(true);
+    settings.setEnableDred(false);
     settings.setEnableProfiling(true);
     settings.setGlobalSettingsJsonFile("global_settings.json");
     settings.setLoggingOutputPath("");
