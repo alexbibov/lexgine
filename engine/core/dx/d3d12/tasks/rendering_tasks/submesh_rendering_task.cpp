@@ -101,7 +101,6 @@ bool SubmeshRenderingTask::doTask(uint8_t worker_id, uint64_t user_data)
             continue;    // the pipeline is not compiled yet; retry on the next frame
         }
         static_state.bindDescriptorTables(*m_cmd_list_ptr);
-        static_state.bindInstanceData(*m_cmd_list_ptr, upload_resource, first_instance);
         static_state.bindSceneParameters(*m_cmd_list_ptr, source_scene->getSceneConstants());
         static_state.bindMaterialParameters(*m_cmd_list_ptr, material.getMaterialConstants());
 
@@ -112,6 +111,8 @@ bool SubmeshRenderingTask::doTask(uint8_t worker_id, uint64_t user_data)
                 .getSubmesh(draw.draw_instance_id.submesh_id);
             uint32_t const instance_count = static_cast<uint32_t>(draw.instance_indices.size());
 
+            static_state.bindInstanceData(*m_cmd_list_ptr, upload_resource, first_instance + draw.gpu_instancing_section_start_index);
+
             m_cmd_list_ptr->inputAssemblySetVertexBuffers(submesh.getVertexBufferBinding());
 
             D3D12_INDEX_BUFFER_VIEW const& ib_view = submesh.getIndexBufferBinding().indexBufferView();
@@ -121,12 +122,12 @@ bool SubmeshRenderingTask::doTask(uint8_t worker_id, uint64_t user_data)
             if (index_count > 0)
             {
                 m_cmd_list_ptr->inputAssemblySetIndexBuffer(submesh.getIndexBufferBinding());
-                m_cmd_list_ptr->drawIndexedInstanced(index_count, instance_count, 0U, 0U, draw.gpu_instancing_section_start_index);
+                m_cmd_list_ptr->drawIndexedInstanced(index_count, instance_count, 0U, 0U, 0U);
             }
             else
             {
                 D3D12_VERTEX_BUFFER_VIEW const& vb_view = submesh.getVertexBufferBinding().vertexBufferViewAtSlot(0u);
-                m_cmd_list_ptr->drawInstanced(vb_view.SizeInBytes / vb_view.StrideInBytes, instance_count, 0U, draw.gpu_instancing_section_start_index);
+                m_cmd_list_ptr->drawInstanced(vb_view.SizeInBytes / vb_view.StrideInBytes, instance_count, 0U, 0U);
             }
         }
     }

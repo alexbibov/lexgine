@@ -115,11 +115,11 @@ public:
     bool bindPipeline(core::dx::d3d12::CommandList& target_command_list) const;
 
     //! writes the view of the per-instance data buffer into the material's descriptor table and binds the table.
-    //! The view covers @param instance_buffer starting from @param first_instance up to the end of the buffer
+    //! The view covers @param instance_buffer starting from @param first_buffer_element up to the end of the buffer
     bool bindInstanceData(
         core::dx::d3d12::CommandList& target_command_list,
         core::dx::d3d12::Resource const& instance_buffer,
-        uint64_t first_instance
+        uint64_t first_buffer_element
     ) const;
 
     void bindSceneParameters(

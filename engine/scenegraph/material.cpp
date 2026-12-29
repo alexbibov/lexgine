@@ -195,7 +195,7 @@ bool MaterialStaticState::bindPipeline(core::dx::d3d12::CommandList& target_comm
 bool MaterialStaticState::bindInstanceData(
     core::dx::d3d12::CommandList& target_command_list,
     core::dx::d3d12::Resource const& instance_buffer,
-    uint64_t first_instance
+    uint64_t first_buffer_element
 ) const
 {
     if (!m_instance_data_table_id)
@@ -207,7 +207,7 @@ bool MaterialStaticState::bindInstanceData(
     core::dx::dxcompilation::ShaderFunctionDescriptorTable instance_data_table =
         m_shader_function->createDescriptorTable(*m_instance_data_table_id, device.transientDescriptorAllocator());
     bool const bound = m_shader_function->bindTextureBuffer(instance_data_table, "object_data", instance_buffer,
-        first_instance, static_cast<uint32_t>(sizeof(core::math::Matrix4f)));
+        first_buffer_element, static_cast<uint32_t>(sizeof(core::math::Matrix4f)));
     if (bound)
     {
         m_shader_function->setDescriptorTable(target_command_list, instance_data_table);
