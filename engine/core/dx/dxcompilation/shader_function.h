@@ -81,7 +81,7 @@ public:
     CompiledBindingLayout const& bindingLayout() const;    //! returns binding layout compiled by buildInputResourceBindings()
 
     //! returns identifier of the descriptor table of the given binding domain residing in descriptor heap of the given type, if the layout contains such table
-    std::optional<DescriptorTableId> findDescriptorTable(BindingDomain domain, d3d12::DescriptorHeapType heap_type) const;
+    std::optional<DescriptorTableId> getReflectedDescriptorTableId(BindingDomain domain, d3d12::DescriptorHeapType heap_type) const;
 
     //! allocates descriptors for the descriptor table identified by @param id using @param allocator
     ShaderFunctionDescriptorTable createDescriptorTable(DescriptorTableId id, d3d12::DescriptorAllocator& allocator) const;

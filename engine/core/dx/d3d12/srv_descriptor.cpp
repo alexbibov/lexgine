@@ -5,6 +5,36 @@
 
 namespace lexgine::core::dx::d3d12 {
 
+namespace
+{
+
+DXGI_FORMAT resolveSrvFormat(DXGI_FORMAT format)
+{
+    switch (format)
+    {
+    case DXGI_FORMAT_R16_TYPELESS:
+    case DXGI_FORMAT_D16_UNORM:
+        return DXGI_FORMAT_R16_UNORM;
+
+    case DXGI_FORMAT_R32_TYPELESS:
+    case DXGI_FORMAT_D32_FLOAT:
+        return DXGI_FORMAT_R32_FLOAT;
+
+    case DXGI_FORMAT_R24G8_TYPELESS:
+    case DXGI_FORMAT_D24_UNORM_S8_UINT:
+        return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+
+    case DXGI_FORMAT_R32G8X24_TYPELESS:
+    case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
+        return DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
+
+    default:
+        return format;
+    }
+}
+
+}  // namespace
+
 
 SRVDescriptor::SRVDescriptor(Resource const& resource,
     SRVBufferInfo const& buffer_info) 
@@ -36,7 +66,7 @@ SRVDescriptor::SRVDescriptor(Resource const& resource,
         || resource_desc.dimension == ResourceDimension::texture2d
         || resource_desc.dimension == ResourceDimension::texture3d);
 
-    m_native.Format = resource_desc.format;
+    m_native.Format = resolveSrvFormat(resource_desc.format);
     m_native.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 
     switch (resource_desc.dimension)
@@ -90,7 +120,7 @@ SRVDescriptor::SRVDescriptor(Resource const& resource,
     assert(resource_desc.dimension == ResourceDimension::texture1d
         || resource_desc.dimension == ResourceDimension::texture2d);
 
-    m_native.Format = resource_desc.format;
+    m_native.Format = resolveSrvFormat(resource_desc.format);
     m_native.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 
 

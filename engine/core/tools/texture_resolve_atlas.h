@@ -16,6 +16,13 @@
 namespace lexgine::core::tools
 {
 
+BEGIN_FLAGS_DECLARATION(AtlasResolveChannels)
+FLAG(red, 1)
+FLAG(green, 2)
+FLAG(blue, 4)
+FLAG(alpha, 8)
+END_FLAGS_DECLARATION(AtlasResolveChannels);
+
 class TextureResolveAtlas final : public NamedEntity<TextureResolveAtlas>
 {
     static constexpr unsigned int c_atlas_dimension = 4096;
@@ -26,15 +33,19 @@ public:
     {
         math::Vector2u target_size;
         math::Vector2u offset;  //!< top-left pixel of the content, excluding the border
+        AtlasResolveChannels resolve_channels_mask;
     };
 
     TextureResolveAtlas(Globals& globals);
     ~TextureResolveAtlas();
 
     //! Registers a float-sampleable, non-array 2D color texture and returns its frame index.
-    size_t addResourceForResolve(dx::d3d12::Resource const& resource, math::Vector2u const& target_size);
-    size_t addResourceForResolve(dx::d3d12::Resource const& resource, unsigned int target_width);  //! preserves aspect ratio
+    size_t addResourceForResolve(dx::d3d12::Resource const& resource, math::Vector2u const& target_size, AtlasResolveChannels resolve_channels);
+    size_t addResourceForResolve(dx::d3d12::Resource const& resource, unsigned int target_width, AtlasResolveChannels resolve_channels);  //! preserves aspect ratio
+    void reset();
     AtlasFrame atlasFrame(size_t index) const;
+    math::Vector2u atlasSize() const { return m_atlas_size; }
+    bool hasAtlasTexture() const { return static_cast<bool>(m_atlas_texture); }
 
     //! Available after the first non-empty run. A run after registration may replace the atlas texture.
     dx::d3d12::Resource const& atlasTexture() const;

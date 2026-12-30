@@ -7,3 +7,5 @@ namespace lexgine::core::tools
 class TextureResolveAtlas;
 
 }
+
+#endif

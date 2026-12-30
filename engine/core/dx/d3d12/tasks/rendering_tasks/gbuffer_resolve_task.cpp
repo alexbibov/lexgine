@@ -1,4 +1,5 @@
 #include "engine/core/globals.h"
+#include "engine/core/debug_textures_registry.h"
 #include "engine/core/engine_api.h"
 #include "engine/core/global_settings.h"
 #include "engine/core/rendering_configuration.h"
@@ -24,7 +25,6 @@ GBufferResolveTask::GBufferResolveTask(Globals& globals, BasicRenderingServices&
     , m_globals{ globals }
     , m_device{ globals.d3d12().device() }
     , m_basic_rendering_services{ rendering_services }
-    , m_gbuffer_resolve_atlas{ globals }
     , m_cmd_list_ptr{ addCommandList() }
     , m_resolve_pass { globals }
     , m_msaa_enabled { m_globals.d3d12().globalSettings().msaaMode() != MSAAMode::none }
@@ -53,11 +53,11 @@ GBufferResolveTask::GBufferResolveTask(Globals& globals, BasicRenderingServices&
     m_resolve_pass.shader_function.collectInputResourceBindings();
     m_resolve_pass.rs_handle = m_resolve_pass.shader_function.buildInputResourceBindings();
     
-    if (auto table_id = m_resolve_pass.shader_function.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav))
+    if (auto table_id = m_resolve_pass.shader_function.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav))
     {
         m_resolve_pass.descriptor_table = m_resolve_pass.shader_function.createDescriptorTable(*table_id, m_device.persistentDescriptorAllocator(DescriptorHeapType::cbv_srv_uav));
     }
-    if (auto sampler_table_id = m_resolve_pass.shader_function.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler))
+    if (auto sampler_table_id = m_resolve_pass.shader_function.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler))
     {
         m_resolve_pass.sampler_table = m_resolve_pass.shader_function.createDescriptorTable(*sampler_table_id, m_device.persistentDescriptorAllocator(DescriptorHeapType::sampler));
     }
@@ -113,6 +113,7 @@ bool GBufferResolveTask::doTask(uint8_t worker_id, uint64_t user_data)
 {
     core::rendering::FrameContext const& frame_context = m_basic_rendering_services.frameContext(user_data);
     m_basic_rendering_services.beginRendering(*m_cmd_list_ptr, frame_context);
+    m_globals.debugTextureRegistry().resolve(*m_cmd_list_ptr);
     m_basic_rendering_services.setDefaultResources(*m_cmd_list_ptr);
     m_basic_rendering_services.setDefaultViewport(*m_cmd_list_ptr);
     m_basic_rendering_services.setDefaultRenderingTarget(*m_cmd_list_ptr, frame_context);

@@ -185,7 +185,7 @@ CompiledBindingLayout const& ShaderFunction::bindingLayout() const
     return *m_binding_layout;
 }
 
-std::optional<DescriptorTableId> ShaderFunction::findDescriptorTable(BindingDomain domain, d3d12::DescriptorHeapType heap_type) const
+std::optional<DescriptorTableId> ShaderFunction::getReflectedDescriptorTableId(BindingDomain domain, d3d12::DescriptorHeapType heap_type) const
 {
     std::vector<DescriptorTableLayout> const& tables = bindingLayout().descriptor_tables;
     for (size_t i = 0; i < tables.size(); ++i)

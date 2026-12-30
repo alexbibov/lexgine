@@ -15,8 +15,6 @@
 
 #include "engine/core/dx/dxcompilation/shader_function.h"
 
-#include "engine/core/tools/texture_resolve_atlas.h"
-
 #include "rendering_work.h"
 
 namespace lexgine::core::dx::d3d12::tasks::rendering_tasks
@@ -84,7 +82,6 @@ private:
     Globals& m_globals;
     Device& m_device;
     BasicRenderingServices& m_basic_rendering_services;
-    tools::TextureResolveAtlas m_gbuffer_resolve_atlas;
     rendering::Gbuffer* m_gbuffer{ nullptr };
     CommandList* m_cmd_list_ptr;
     ResolvePass m_resolve_pass;

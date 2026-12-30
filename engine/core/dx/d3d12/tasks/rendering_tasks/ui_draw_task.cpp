@@ -548,9 +548,9 @@ UIDrawTask::UIDrawTask(Globals& globals, BasicRenderingServices& basic_rendering
         m_constant_buffer_reflection = p_vs_stage->buildConstantBufferReflection(std::string{ "constants" });
         m_constant_data_mapper.addOrUpdateDataBinding("ProjectionMatrix", m_projection_matrix);
 
-        m_texture_table_id = m_shader_function.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav).value();
+        m_texture_table_id = m_shader_function.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav).value();
         m_sampler_table = m_shader_function.createDescriptorTable(
-            m_shader_function.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler).value(),
+            m_shader_function.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler).value(),
             m_device.persistentDescriptorAllocator(DescriptorHeapType::sampler));
 
         m_shader_function.bindSampler(m_sampler_table, "sampler0", FilterPack{ MinificationFilter::linear, MagnificationFilter::linear, 16,
@@ -924,11 +924,18 @@ void UIDrawTask::drawFrame(core::rendering::FrameContext const& frame_context)
                         ImTextureID textureId = p_draw_command->GetTexID();
                         if (textureId != m_currentlyBoundImGuiTextureId)
                         {
-                            dxcompilation::ShaderFunctionDescriptorTable texture_table = m_shader_function.createDescriptorTable(m_texture_table_id,
-                                m_device.transientDescriptorAllocator());
-                            m_shader_function.bindTexture(texture_table, "texture0", *m_imgui_textures[textureId]);
-                            m_shader_function.setDescriptorTable(*m_cmd_list_ptr, texture_table);
-                            m_currentlyBoundImGuiTextureId = textureId;
+                            auto it = m_imgui_textures.find(textureId);
+                            Resource const* p_resource = it != m_imgui_textures.end()
+                                ? static_cast<Resource const*>(it->second.get())
+                                : reinterpret_cast<Resource const*>(textureId);
+                            if (p_resource && *p_resource)
+                            {
+                                dxcompilation::ShaderFunctionDescriptorTable texture_table = m_shader_function.createDescriptorTable(m_texture_table_id,
+                                    m_device.transientDescriptorAllocator());
+                                m_shader_function.bindTexture(texture_table, "texture0", *p_resource);
+                                m_shader_function.setDescriptorTable(*m_cmd_list_ptr, texture_table);
+                                m_currentlyBoundImGuiTextureId = textureId;
+                            }
                         }
                         m_cmd_list_ptr->drawIndexedInstanced(
                             p_draw_command->ElemCount,

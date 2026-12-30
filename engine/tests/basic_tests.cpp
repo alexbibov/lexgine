@@ -787,8 +787,17 @@ TEST(EngineTests_gpu, TestTextureResolveAtlasMixedSources)
     auto regular = make_source(1);
     auto multisampled = make_source(4);
     tools::TextureResolveAtlas atlas{ globals };
-    auto regular_frame = atlas.atlasFrame(atlas.addResourceForResolve(regular, 1));
-    auto ms_frame = atlas.atlasFrame(atlas.addResourceForResolve(multisampled, { 4, 4 }));
+    auto const rgb_mask = tools::AtlasResolveChannels::base_values::red
+        | tools::AtlasResolveChannels::base_values::green
+        | tools::AtlasResolveChannels::base_values::blue;
+    auto const red_mask = tools::AtlasResolveChannels{ tools::AtlasResolveChannels::base_values::red };
+    auto const rb_mask = tools::AtlasResolveChannels::base_values::red
+        | tools::AtlasResolveChannels::base_values::blue;
+
+    auto regular_frame = atlas.atlasFrame(atlas.addResourceForResolve(regular, 1, rgb_mask));
+    auto ms_frame = atlas.atlasFrame(atlas.addResourceForResolve(multisampled, { 4, 4 }, rgb_mask));
+    auto regular_red_frame = atlas.atlasFrame(atlas.addResourceForResolve(regular, 1, red_mask));
+    auto ms_rb_frame = atlas.atlasFrame(atlas.addResourceForResolve(multisampled, { 4, 4 }, rb_mask));
     EXPECT_EQ(regular_frame.target_size, math::Vector2u(1, 1));
 
     auto rtv = device.persistentDescriptorAllocator(DescriptorHeapType::rtv).allocateDescriptorTable(2);
@@ -837,12 +846,26 @@ TEST(EngineTests_gpu, TestTextureResolveAtlasMixedSources)
         return DirectX::PackedVector::XMConvertHalfToFloat(row[4 * x + component]);
     };
     EXPECT_FLOAT_EQ(channel(regular_frame.offset.x, regular_frame.offset.y, 0), 0.5f);
+    EXPECT_FLOAT_EQ(channel(regular_frame.offset.x, regular_frame.offset.y, 1), 0.f);
+    EXPECT_FLOAT_EQ(channel(regular_frame.offset.x, regular_frame.offset.y, 3), 1.f);
     EXPECT_FLOAT_EQ(channel(regular_frame.offset.x - 1, regular_frame.offset.y, 0), 0.5f);
     EXPECT_FLOAT_EQ(channel(ms_frame.offset.x, ms_frame.offset.y, 1), 0.f);
     EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 1, ms_frame.offset.y, 1), 0.25f);
     EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 2, ms_frame.offset.y, 1), 0.75f);
     EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 3, ms_frame.offset.y, 1), 1.f);
     EXPECT_FLOAT_EQ(channel(ms_frame.offset.x + 4, ms_frame.offset.y, 1), 1.f);
+
+    // Single-channel mask broadcasts the selected channel to RGB with alpha = 1
+    EXPECT_FLOAT_EQ(channel(regular_red_frame.offset.x, regular_red_frame.offset.y, 0), 0.5f);
+    EXPECT_FLOAT_EQ(channel(regular_red_frame.offset.x, regular_red_frame.offset.y, 1), 0.5f);
+    EXPECT_FLOAT_EQ(channel(regular_red_frame.offset.x, regular_red_frame.offset.y, 2), 0.5f);
+    EXPECT_FLOAT_EQ(channel(regular_red_frame.offset.x, regular_red_frame.offset.y, 3), 1.f);
+
+    // Multi-channel mask zeroes unselected channels (green masked out on ms_rb_frame)
+    EXPECT_FLOAT_EQ(channel(ms_rb_frame.offset.x + 3, ms_rb_frame.offset.y, 0), 0.f);
+    EXPECT_FLOAT_EQ(channel(ms_rb_frame.offset.x + 3, ms_rb_frame.offset.y, 1), 0.f);
+    EXPECT_FLOAT_EQ(channel(ms_rb_frame.offset.x + 3, ms_rb_frame.offset.y, 2), 0.f);
+    EXPECT_FLOAT_EQ(channel(ms_rb_frame.offset.x + 3, ms_rb_frame.offset.y, 3), 1.f);
     readback.unmap(0, false);
 }
 

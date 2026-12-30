@@ -131,7 +131,7 @@ void MaterialStaticState::allocateDescriptors()
 {
     core::dx::d3d12::Device& device = m_basic_rendering_services.globals().d3d12().device();
     if (std::optional<core::dx::dxcompilation::DescriptorTableId> sampler_table_id
-        = m_shader_function->findDescriptorTable(core::dx::dxcompilation::BindingDomain::pass, core::dx::d3d12::DescriptorHeapType::sampler))
+        = m_shader_function->getReflectedDescriptorTableId(core::dx::dxcompilation::BindingDomain::pass, core::dx::d3d12::DescriptorHeapType::sampler))
     {
         m_sampler_table = m_shader_function->createDescriptorTable(*sampler_table_id,
             device.persistentDescriptorAllocator(core::dx::d3d12::DescriptorHeapType::sampler));
@@ -140,7 +140,7 @@ void MaterialStaticState::allocateDescriptors()
                 core::WrapMode::repeat, core::WrapMode::repeat, core::WrapMode::repeat },
             core::math::Vector4f{ 0.f });
     }
-    m_instance_data_table_id = m_shader_function->findDescriptorTable(
+    m_instance_data_table_id = m_shader_function->getReflectedDescriptorTableId(
         core::dx::dxcompilation::BindingDomain::pass, core::dx::d3d12::DescriptorHeapType::cbv_srv_uav);
 
     m_material_parameters_cb_reflection = m_shader_function->getShaderStage(lexgine::core::dx::dxcompilation::ShaderType::pixel)->buildConstantBufferReflection(m_material_parameters_ub_name);

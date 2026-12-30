@@ -33,7 +33,8 @@ struct ShaderAtlasEntry
     uint32_t offset[2];
     uint32_t size[2];
     uint32_t texture_index;
-    uint32_t padding[3];
+    uint32_t resolve_channels_mask;
+    uint32_t padding[2];
 };
 
 static_assert(sizeof(ShaderAtlasEntry) == 32);
@@ -80,7 +81,7 @@ TextureResolveAtlas::TextureResolveAtlas(Globals& globals)
         shader.collectInputResourceBindings();
         root_handles[i] = shader.buildInputResourceBindings();
 
-        auto inputs_id = shader.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav);
+        auto inputs_id = shader.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav);
         if (!inputs_id)
         {
             LEXGINE_THROW_ERROR_FROM_NAMED_ENTITY(this, "Texture resolve atlas: missing shader input table");
@@ -89,7 +90,7 @@ TextureResolveAtlas::TextureResolveAtlas(Globals& globals)
 
         if (i == 0)
         {
-            auto samplers_id = shader.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler);
+            auto samplers_id = shader.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler);
             if (!samplers_id)
             {
                 LEXGINE_THROW_ERROR_FROM_NAMED_ENTITY(this, "Texture resolve atlas: missing sampler table");
@@ -153,7 +154,22 @@ TextureResolveAtlas::AtlasFrame TextureResolveAtlas::atlasFrame(size_t index) co
     return m_entries.at(index).frame;
 }
 
-size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, math::Vector2u const& target_size)
+void TextureResolveAtlas::reset()
+{
+    m_entries.clear();
+    m_atlas_size = { 0, 0 };
+    m_next_frame = { 0, 0 };
+    m_row_height = 0;
+    m_atlas_dirty = false;
+    m_atlas_texture = {};
+    for (auto& pass : m_passes)
+    {
+        pass.inputs_buffer = {};
+        pass.instance_count = 0;
+    }
+}
+
+size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, math::Vector2u const& target_size, AtlasResolveChannels resolve_channels)
 {
     assert(resource);
 
@@ -183,7 +199,7 @@ size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, math
     }
 
     bool multisampled = descriptor.multisampling_format.count > 1;
-    auto texture_index = m_passes[multisampled].shader_function.bindBindlessTexture(
+    std::optional<uint32_t> texture_index = m_passes[multisampled].shader_function.bindBindlessTexture(
         "source_textures", resource, m_device.bindlessDescriptorCache());
     if (!texture_index)
     {
@@ -192,7 +208,7 @@ size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, math
 
     size_t index = m_entries.size();
     m_entries.push_back({ resource,
-        { target_size, { next_frame.x + c_atlas_frame_border, next_frame.y + c_atlas_frame_border } },
+        { target_size, { next_frame.x + c_atlas_frame_border, next_frame.y + c_atlas_frame_border }, resolve_channels },
         *texture_index, multisampled });
 
     m_atlas_size.x = (std::max)(m_atlas_size.x, next_frame.x + width);
@@ -203,7 +219,7 @@ size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, math
     return index;
 }
 
-size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, unsigned int target_width)
+size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, unsigned int target_width, AtlasResolveChannels resolve_channels)
 {
     if (!resource || resource.descriptor().dimension != ResourceDimension::texture2d)
     {
@@ -217,7 +233,7 @@ size_t TextureResolveAtlas::addResourceForResolve(Resource const& resource, unsi
     {
         LEXGINE_THROW_ERROR_FROM_NAMED_ENTITY(this, "Texture resolve atlas: aspect-preserving target height exceeds the atlas dimensions");
     }
-    return addResourceForResolve(resource, { target_width, static_cast<unsigned int>(height) });
+    return addResourceForResolve(resource, { target_width, static_cast<unsigned int>(height) }, resolve_channels);
 }
 
 void TextureResolveAtlas::prepareAtlas()
@@ -226,7 +242,7 @@ void TextureResolveAtlas::prepareAtlas()
     auto atlas = CommittedResource{
         m_device, 
         ResourceState::base_values::pixel_shader,
-        misc::Optional<ResourceOptimizedClearValue>{},
+        ResourceOptimizedClearValue{ c_atlas_format, math::Vector4f{0.f, 0.f, 0.f, 0.f} },
         atlas_descriptor,
         AbstractHeapType::_default, 
         HeapCreationFlags::base_values::allow_only_rt_ds 
@@ -237,7 +253,11 @@ void TextureResolveAtlas::prepareAtlas()
     {
         auto const& frame = entry.frame;
         entries_by_pass[entry.multisampled].push_back({
-            { frame.offset.x, frame.offset.y }, { frame.target_size.x, frame.target_size.y }, entry.texture_index, {}
+            { frame.offset.x, frame.offset.y }, 
+            { frame.target_size.x, frame.target_size.y }, 
+            entry.texture_index, 
+            static_cast<uint32_t>(entry.frame.resolve_channels_mask.getValue()),
+            {}
         });
     }
 

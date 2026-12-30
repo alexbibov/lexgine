@@ -22,6 +22,7 @@
 #include "engine/core/dx/d3d12/tasks/rendering_tasks/rendering_work.h"
 #include "engine/core/ui/console.h"
 #include "engine/core/dx/d3d12/rendering/lexgine_core_dx_d3d12_rendering_fwd.h"
+#include "engine/core/tools/texture_resolve_atlas.h"
 #include "engine/scenegraph/lexgine_scenegraph_fwd.h"
 
 #include "lexgine_core_dx_d3d12_fwd.h"
@@ -126,6 +127,7 @@ private:    // rendering tasks
     mutable std::mutex m_simulation_thread_mutex;
     std::optional<SceneSource> m_current_scene_source;    //!< guarded by m_simulation_thread_mutex
     std::unique_ptr<rendering::Gbuffer> m_gbuffer;
+    tools::TextureResolveAtlas m_debug_textures_resolve_atlas;
 };
 
 }

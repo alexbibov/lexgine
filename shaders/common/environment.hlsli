@@ -2,6 +2,7 @@
 #define ENVIRONMENT_H
 
 #include "common/common.hlsli"
+#include "common/gbuffer.hlsli"
 
 struct EnvironmentData {
     float4x4 view;
@@ -20,13 +21,5 @@ struct EnvironmentData {
 
 ConstantBuffer<EnvironmentData> environment_data : register(SCENE_DATA_REGISTER, SHADER_FUNCTION_SPACE);
 SamplerState linear_sampler : register(s0, PASS_SPACE); // Shared sampler
-
-// G-buffer structure (output per-fragment)
-struct GBufferOutput {
-    float4 albedo : SV_Target0;  // Albedo (RGB + metallness A)
-    float4 normal : SV_Target1;  // Normals (RG), and roughness (B), and A reserved for future use
-    float3 emissive : SV_Target2;  // Emission/bloom
-    float2 motion_vector : SV_Target3; // Motion vector (RG)
-};
 
 #endif

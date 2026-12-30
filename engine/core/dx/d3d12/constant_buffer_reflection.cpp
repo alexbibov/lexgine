@@ -18,22 +18,22 @@ std::pair<unsigned, unsigned> ConstantBufferReflection::getReflectionEntryBaseTy
 
 bool ConstantBufferReflection::addElement(std::string const& name, ReflectionEntryDesc const& entry_descriptor)
 {
-    auto row_and_column_counts = getReflectionEntryBaseTypeDimensions(entry_descriptor.base_type);
+    auto [row_count, column_count] = getReflectionEntryBaseTypeDimensions(entry_descriptor.base_type);
 
     assert(entry_descriptor.element_count > 0);
-    assert(row_and_column_counts.first > 0);
-    assert(row_and_column_counts.second > 0);
+    assert(row_count > 0);
+    assert(column_count > 0);
 
     size_t next_16byte_boundary = m_current_offset + ((0x10 - (m_current_offset & 0xF)) & 0xF);
     size_t start_address, data_size;
-    if (entry_descriptor.element_count > 1 || row_and_column_counts.first > 1)
+    if (entry_descriptor.element_count > 1 || column_count > 1)
     {
         start_address = next_16byte_boundary;
-        data_size = 16 * (row_and_column_counts.first*entry_descriptor.element_count - 1) + 4 * row_and_column_counts.second;
+        data_size = 16 * (column_count * entry_descriptor.element_count - 1) + 4 * row_count;
     }
     else
     {
-        data_size = 4 * row_and_column_counts.second;
+        data_size = 4 * row_count;
         start_address = m_current_offset + data_size > next_16byte_boundary ? next_16byte_boundary : m_current_offset;
     }
 

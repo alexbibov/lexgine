@@ -95,7 +95,7 @@ RenderingTarget::RenderingTarget(Globals& globals,
     if (depth_target.isValid())
     {
         auto const& target = *depth_target;
-        m_depth_target_format = target.target_view.associatedResource().descriptor().format;
+        m_depth_target_format = target.target_view.nativeDescriptor().Format;
         m_depth_target = makeSnapshot(target);
 
         DepthStencilViewTableBuilder dsv_table_builder{};

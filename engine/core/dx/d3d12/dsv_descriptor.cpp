@@ -5,6 +5,32 @@
 
 using namespace lexgine::core::dx::d3d12;
 
+namespace
+{
+
+DXGI_FORMAT resolveDsvFormat(DXGI_FORMAT format)
+{
+    switch (format)
+    {
+    case DXGI_FORMAT_R16_TYPELESS:
+        return DXGI_FORMAT_D16_UNORM;
+
+    case DXGI_FORMAT_R32_TYPELESS:
+        return DXGI_FORMAT_D32_FLOAT;
+
+    case DXGI_FORMAT_R24G8_TYPELESS:
+        return DXGI_FORMAT_D24_UNORM_S8_UINT;
+
+    case DXGI_FORMAT_R32G8X24_TYPELESS:
+        return DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
+
+    default:
+        return format;
+    }
+}
+
+}  // namespace
+
 
 DSVDescriptor::DSVDescriptor(Resource const& resource, 
     DSVTextureInfo const& texture_info, DSVFlags flags)
@@ -16,7 +42,7 @@ DSVDescriptor::DSVDescriptor(Resource const& resource,
     assert(resource_desc.dimension == ResourceDimension::texture1d
         || resource_desc.dimension == ResourceDimension::texture2d);
 
-    m_native.Format = resource_desc.format;
+    m_native.Format = resolveDsvFormat(resource_desc.format);
     m_native.Flags = static_cast<D3D12_DSV_FLAGS>(flags);
 
     switch (resource_desc.dimension)
@@ -45,7 +71,7 @@ DSVDescriptor::DSVDescriptor(Resource const& resource,
     assert(resource_desc.dimension == ResourceDimension::texture1d
         || resource_desc.dimension == ResourceDimension::texture2d);
 
-    m_native.Format = resource_desc.format;
+    m_native.Format = resolveDsvFormat(resource_desc.format);
     m_native.Flags = static_cast<D3D12_DSV_FLAGS>(flags);
 
     switch (resource_desc.dimension)

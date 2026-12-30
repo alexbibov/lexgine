@@ -6,6 +6,7 @@
 
 #include "engine/core/concurrency/thread_affinity.h"
 #include "engine/core/globals.h"
+#include "engine/core/debug_textures_registry.h"
 #include "engine/core/global_settings.h"
 #include "engine/core/profiling_services.h"
 #include "engine/core/exception.h"
@@ -66,7 +67,9 @@ RenderingTasks::RenderingTasks(Globals& globals, osinteraction::windows::Window&
                                  DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN }
     , m_adapter_selector{ std::move(adapter_selector) }
     , m_gbuffer{ std::make_unique<rendering::Gbuffer>(globals) }
+    , m_debug_textures_resolve_atlas{ globals }
 {
+    m_globals.debugTextureRegistry().setResolveAtlas(&m_debug_textures_resolve_atlas);
     m_submesh_rendering_task = RenderingTaskFactory::create<tasks::rendering_tasks::SubmeshRenderingTask>(m_globals, m_basic_rendering_services);
     m_submesh_rendering_task->setGbuffer(m_gbuffer.get());
     m_gbuffer_resolve_task = RenderingTaskFactory::create<tasks::rendering_tasks::GBufferResolveTask>(m_globals, m_basic_rendering_services);
@@ -109,6 +112,8 @@ RenderingTasks::RenderingTasks(Globals& globals, osinteraction::windows::Window&
 RenderingTasks::~RenderingTasks()
 {
     cleanup();
+    m_globals.debugTextureRegistry().clear();
+    m_globals.debugTextureRegistry().setResolveAtlas(nullptr);
 }
 
 void RenderingTasks::defineRenderingConfiguration(RenderingConfiguration const& rendering_configuration)
@@ -128,21 +133,20 @@ void RenderingTasks::defineRenderingConfiguration(RenderingConfiguration const& 
     }
 
 
-    if (flags.isSet(tasks::rendering_tasks::RenderingWork::RenderingConfigurationUpdateFlags::base_values::viewport_changed))
-    {
-        auto gbuffer_width = static_cast<uint32_t>(rendering_configuration.viewport.width());
-        auto gbuffer_height = static_cast<uint32_t>(rendering_configuration.viewport.height());
-        if (gbuffer_width && gbuffer_height)
-        {
-            m_gbuffer->init(gbuffer_width, gbuffer_height);
-        }
-        
-    }
-
-
     if (flags.getValue())
     {
         cleanup();
+
+        if (flags.isSet(tasks::rendering_tasks::RenderingWork::RenderingConfigurationUpdateFlags::base_values::viewport_changed))
+        {
+            auto gbuffer_width = static_cast<uint32_t>(rendering_configuration.viewport.width());
+            auto gbuffer_height = static_cast<uint32_t>(rendering_configuration.viewport.height());
+            if (gbuffer_width && gbuffer_height)
+            {
+                m_globals.debugTextureRegistry().clear();
+                m_gbuffer->init(gbuffer_width, gbuffer_height);
+            }
+        }
 
         m_rendering_configuration = rendering_configuration;
 

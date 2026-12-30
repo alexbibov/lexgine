@@ -18,7 +18,6 @@ AtlasResolveVertex VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_In
 
     AtlasResolveVertex output;
     output.position = float4(clip, 0.0, 1.0);
-    output.frame = uint4(entry.offset, entry.size);
-    output.texture_index = entry.texture_index;
+    output.instance_id = instance_id;
     return output;
 }

@@ -201,10 +201,10 @@ TestRenderingTask::TestRenderingTask(Globals& globals, BasicRenderingServices& r
         m_rs_handle = m_shader_function.buildInputResourceBindings();
 
         m_texture_table = m_shader_function.createDescriptorTable(
-            m_shader_function.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav).value(),
+            m_shader_function.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::cbv_srv_uav).value(),
             m_device.persistentDescriptorAllocator(DescriptorHeapType::cbv_srv_uav));
         m_sampler_table = m_shader_function.createDescriptorTable(
-            m_shader_function.findDescriptorTable(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler).value(),
+            m_shader_function.getReflectedDescriptorTableId(dxcompilation::BindingDomain::pass, DescriptorHeapType::sampler).value(),
             m_device.persistentDescriptorAllocator(DescriptorHeapType::sampler));
 
         m_shader_function.bindTexture(m_texture_table, "SampleTexture", m_texture);
